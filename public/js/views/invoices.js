@@ -202,7 +202,7 @@ async function renderDetail(root, id) {
 // Picks what comes back and how the money is returned, then opens the refund document to print it.
 async function openRefundDialog(invoice) {
   const { modules } = state.settings;
-  const recorded = (await tryApi(`/invoices/${invoice.id}/sale`)) || { whole: null, lines: {} };
+  const recorded = (await tryApi(`/invoices/${invoice.id}/sale`)) || { whole: null, lines: {}, devices: [] };
   // The sale each line belongs to: its own when the document was recorded line by line, else the single one.
   const saleOfLine = (index) => recorded.lines[index] || recorded.whole;
   const anySale = recorded.whole || Object.values(recorded.lines)[0] || {};
@@ -246,6 +246,12 @@ async function openRefundDialog(invoice) {
           <div class="muted" style="font-weight:600">Importe a devolver</div>
           <div style="font-size:26px;font-weight:750" class="num" data-refund-total></div>
         </div>
+        ${recorded.devices.map(device => `
+          <label class="check wide" data-restock-line="${device.line ?? ''}">
+            <input type="checkbox" name="restock" value="${device.id}" checked>
+            <span><b>Volver a poner en el stock: ${esc(device.name)}</b>
+              <span class="muted">${device.imei ? `IMEI ${esc(device.imei)} · ` : ''}desmárcalo si el móvil no se puede volver a vender.</span></span>
+          </label>`).join('')}
         <label class="check wide">
           <input type="checkbox" name="register" checked>
           <span><b>Devolver el dinero y apuntarlo en la caja de hoy</b><span class="muted">Desmárcalo si se cambia por otro producto o se entrega un vale.</span></span>
@@ -286,6 +292,12 @@ async function openRefundDialog(invoice) {
         const total = refundTotal();
         form.querySelector('[data-refund-total]').textContent = money(total);
         form.querySelectorAll('[data-register-field]').forEach(field => field.classList.toggle('hidden', !fields.register.checked));
+        // A phone is only offered back to the stock while its line is being returned.
+        const returnedLines = new Set(selected().filter(line => line.qty > 0).map(line => String(line.line)));
+        form.querySelectorAll('[data-restock-line]').forEach(option => {
+          const line = option.dataset.restockLine;
+          option.classList.toggle('hidden', line !== '' && !returnedLines.has(line));
+        });
         if (fields.profit && knowsProfit && !profitTyped) fields.profit.value = moneyInput(profitLost());
       }
       fields.profit?.addEventListener('input', () => { profitTyped = true; });
@@ -299,6 +311,7 @@ async function openRefundDialog(invoice) {
         const body = {
           items: selected().map(({ line, qty }) => ({ line, qty })),
           reason: fields.reason.value,
+          restock: [...form.querySelectorAll('[data-restock-line]:not(.hidden) [name=restock]:checked')].map(box => Number(box.value)),
           register: fields.register.checked
             ? {
               category_id: fields.category ? Number(fields.category.value) : undefined,

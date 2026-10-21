@@ -409,6 +409,27 @@ test('a ticket with several lines records one sale per line, each under its prod
   assert.equal(incomplete.status, 400);
 });
 
+test('a phone sold from stock can go back on sale when it is returned', async () => {
+  const phones = (await admin('GET', '/api/categories')).data.find(c => c.name === 'Movil');
+  await admin('POST', '/api/admin/stock', { brand: 'Brand', model: 'Phone 64GB', imei: '351111111111111', cost: 150, price: 200 });
+  const device = (await admin('GET', '/api/stock?q=351111111111111')).data[0];
+  const sold = await admin('POST', `/api/stock/${device.id}/sell`, { price: 200, category_id: phones.id, payment_method: 'Efectivo' });
+  const ticket = await admin('POST', '/api/invoices', { kind: 'ticket', movement_id: sold.data.movement_id, items: [{ description: 'Phone 64GB', price: 200 }] });
+
+  const offered = (await admin('GET', `/api/invoices/${ticket.data.id}/sale`)).data.devices;
+  assert.deepEqual(offered.map(d => d.id), [device.id]);
+  assert.equal((await admin('POST', `/api/invoices/${ticket.data.id}/refund`, { items: [{ line: 0, qty: 1 }], restock: [99999] })).status, 400);
+
+  const refund = await admin('POST', `/api/invoices/${ticket.data.id}/refund`, {
+    items: [{ line: 0, qty: 1 }], reason: 'Exchange', restock: [device.id], register: { payment_method: 'Efectivo' },
+  });
+  assert.equal(refund.status, 200);
+  const back = (await admin('GET', '/api/stock?q=351111111111111')).data[0];
+  assert.deepEqual([back.id, back.sold_on], [device.id, null]);
+  assert.match(back.notes, new RegExp(`Devuelto el .* \\(${refund.data.number} de ${ticket.data.number}\\)`));
+  assert.equal((await admin('GET', `/api/invoices/${ticket.data.id}/sale`)).data.devices.length, 0);
+});
+
 test('the quarterly summary splits what was issued into base and VAT', async () => {
   const ticket = await admin('POST', '/api/invoices', { kind: 'ticket', items: [{ description: 'Exchanged', price: 20 }] });
   await admin('POST', '/api/invoices', {

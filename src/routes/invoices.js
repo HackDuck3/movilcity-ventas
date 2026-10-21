@@ -223,7 +223,31 @@ function salesOf(invoice) {
   };
 }
 
-// body: { items: [{ line, qty }], reason, register: { category_id, payment_method, profit } | null }
+// Phones from the stock sold through this document, with the line each one belongs to
+// (null when the document was recorded as a single sale).
+function devicesSoldBy(invoice) {
+  const sales = salesOf(invoice);
+  const lineOf = new Map(Object.entries(sales.byLine).map(([line, sale]) => [sale.id, Number(line)]));
+  const saleIds = [...lineOf.keys(), ...(sales.whole ? [sales.whole.id] : [])];
+  if (!saleIds.length) return [];
+  return all(`SELECT * FROM devices WHERE movement_id IN (${saleIds.map(() => '?').join(',')})`, ...saleIds)
+    .map(device => ({ ...device, line: lineOf.has(device.movement_id) ? lineOf.get(device.movement_id) : null }));
+}
+
+// A returned phone goes back on sale: it is no longer sold, and its notes say why it came back.
+function restock(deviceIds, original, refundNumber) {
+  const returnable = new Map(devicesSoldBy(original).map(device => [device.id, device]));
+  for (const id of deviceIds) {
+    const device = returnable.get(Number(id));
+    if (!device) fail(400, 'Ese móvil no se vendió con este documento');
+    const note = `Devuelto el ${localDate().split('-').reverse().join('/')} (${refundNumber} de ${original.number}).`;
+    run('UPDATE devices SET sold_on = NULL, movement_id = NULL, notes = ? WHERE id = ?',
+      [device.notes, note].filter(Boolean).join(' · '), device.id);
+  }
+}
+
+// body: { items: [{ line, qty }], reason, register: { category_id, payment_method, profit } | null,
+//         restock: [deviceId] — phones from the stock that go back on sale }
 route('POST', '/api/invoices/:id/refund', 'user', ({ user, params, body }) => {
   if (!isAdmin(user) && !getSetting('permissions').worker_refund) fail(403, 'No tienes permiso para hacer devoluciones');
   const original = get('SELECT * FROM invoices WHERE id = ?', Number(params.id));
@@ -261,6 +285,10 @@ route('POST', '/api/invoices/:id/refund', 'user', ({ user, params, body }) => {
       original.customer_city, original.customer_province, original.customer_phone, original.customer_id,
       JSON.stringify(items), -gross, -(gross - refunded), -refunded, reason, user.id, original.show_vat, original.id);
     if (body.register) registerRefund(id, number, original, { items, gross, refunded }, body.register, user);
+    if (Array.isArray(body.restock) && body.restock.length) {
+      if (!getSetting('modules').stock) fail(400, 'El módulo de stock está desactivado');
+      restock(body.restock, original, number);
+    }
     return { ok: true, id, number };
   });
 });
@@ -303,6 +331,10 @@ route('GET', '/api/invoices/:id/sale', 'user', ({ user, params }) => {
   return {
     whole: summary(sales.whole),
     lines: Object.fromEntries(Object.entries(sales.byLine).map(([line, sale]) => [line, summary(sale)])),
+    devices: getSetting('modules').stock
+      ? devicesSoldBy(invoice).filter(device => device.sold_on)
+        .map(device => ({ id: device.id, line: device.line, name: [device.brand, device.model].filter(Boolean).join(' '), imei: device.imei }))
+      : [],
   };
 });
 
