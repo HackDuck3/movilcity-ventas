@@ -70,7 +70,7 @@ public/
       movements.js        Movimientos
       files.js            Archivos
       settings.js         Ajustes
-scripts/                  demo-data.js, reset-password.js, release.sh, fetch-backup.sh, restore-backup.js
+scripts/                  demo-data.js, reset-password.js, release.sh, fetch-backup.sh, fetch-backup.ps1, restore-backup.js
 test/api.test.js          Prueba de la API de principio a fin
 atik-movilcity/           Paquete de la app para la tienda comunitaria de Umbrel
 ```

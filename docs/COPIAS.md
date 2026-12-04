@@ -62,6 +62,45 @@ En el ordenador que va a guardar las copias (un Mac o un Linux que llegue a la a
 
    En macOS, la primera vez puede pedir permiso para que `cron` acceda a la carpeta de destino.
 
+### En un ordenador con Windows 10 u 11
+
+Lo mismo, con PowerShell en lugar de `bash` y el Programador de tareas en lugar de `cron`. No hay que instalar nada: Windows trae `curl` y PowerShell.
+
+1. Copia a ese ordenador el archivo [`scripts/fetch-backup.ps1`](../scripts/fetch-backup.ps1) a tu carpeta de usuario (`C:\Users\TU-USUARIO\fetch-backup.ps1`).
+2. Crea el archivo `C:\Users\TU-USUARIO\.movilcity-backup.env` (con el Bloc de notas; al guardar, en "Tipo" elige *Todos los archivos* para que no le añada `.txt`) con este contenido:
+
+   ```
+   APP_URL=http://umbrel.local:4747
+   BACKUP_TOKEN=pega-aqui-el-token
+   BACKUP_DIR=%USERPROFILE%\OneDrive\Copias Movil City
+   KEEP=30
+   ```
+
+   - Si el ordenador está en la misma casa que el Umbrel, `umbrel.local` funciona. Si no lo encuentra, usa la dirección numérica del Umbrel (por ejemplo `http://192.168.1.19:4747`); puede cambiar si reinicias el router.
+   - Si el ordenador está fuera de casa, necesita Tailscale y la dirección `http://100.x.y.z:4747` del Umbrel.
+   - Quita la línea `BACKUP_DIR` si no usas OneDrive; las copias irán a `C:\Users\TU-USUARIO\Copias Movil City`.
+
+3. Prueba el script una vez. Abre PowerShell (botón derecho en Inicio → *Windows PowerShell*) y ejecuta:
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\fetch-backup.ps1"
+   ```
+
+   No muestra nada si va bien. Mira el archivo `movilcity-backup.log` de la carpeta de copias: debe decir `copia guardada: …`, y en la carpeta debe estar el archivo `.mcbackup`.
+
+4. Prográmalo a diario con el Programador de tareas. En la misma ventana de PowerShell:
+
+   ```powershell
+   $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$env:USERPROFILE\fetch-backup.ps1`""
+   $trigger = New-ScheduledTaskTrigger -Daily -At 2:00PM
+   $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RunOnlyIfNetworkAvailable
+   Register-ScheduledTask -TaskName 'Copia Movil City' -Action $action -Trigger $trigger -Settings $settings
+   ```
+
+   Se ejecuta todos los días a las 14:00. Si a esa hora el ordenador estaba apagado, la copia se hace en cuanto se enciende (`-StartWhenAvailable`). Para quitarla: `Unregister-ScheduledTask -TaskName 'Copia Movil City' -Confirm:$false`.
+
+Para restaurar en Windows hace falta Node.js 22.13 o superior ([nodejs.org](https://nodejs.org)) y el código de la aplicación; el comando es el mismo que en el apartado de restaurar, de más abajo.
+
 En *Ajustes → Datos y copias* se ve cuándo fue la última vez que otro equipo se llevó la copia, y avisa si han pasado tres días o más.
 
 ## 3. Que la copia salga de casa
@@ -73,6 +112,8 @@ BACKUP_DIR="$HOME/Library/Mobile Documents/com~apple~CloudDocs/Copias Movil City
 ```
 
 Ese ejemplo es iCloud Drive en un Mac; sirve igual la carpeta de Google Drive, Dropbox o OneDrive.
+
+En Windows, con OneDrive: `BACKUP_DIR=%USERPROFILE%\OneDrive\Copias Movil City`.
 
 ## Restaurar una copia
 
