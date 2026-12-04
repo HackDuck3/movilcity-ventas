@@ -2,11 +2,12 @@
 // Read-only figures of the day for the home panel (a tablet on the home network). It has no session:
 // it sends a key the admin generates in Settings. Only a hash of the key is stored, so it is shown once.
 const crypto = require('node:crypto');
-const { get, run } = require('../db');
+const { all, get, run } = require('../db');
 const { route, fail } = require('../http');
 const auth = require('../auth');
-const { localDate, addDays } = require('../utils');
-const { totalsFor } = require('./stats');
+const { getSetting } = require('../settings');
+const { euros, localDate, addDays } = require('../utils');
+const { totalsFor, withEuros } = require('./stats');
 const { STAGE_CONDITIONS } = require('./repairs');
 
 // Kept out of the regular settings, which every logged-in user receives.
@@ -65,13 +66,17 @@ route('DELETE', '/api/admin/panel/key', 'admin', () => {
   return statusOf(secrets);
 });
 
-route('GET', '/api/panel/hoy', 'public', ({ req, ip }) => {
+function checkPanelKey(req, ip) {
   if (auth.tooManyAttempts(ip, RATE_LIMIT_NAME)) fail(429, 'Demasiados intentos. Espera 15 minutos.');
   if (!keyMatches(req.headers['x-panel-clave'])) {
     auth.registerFailure(ip, RATE_LIMIT_NAME);
     fail(401, 'Clave del panel no válida');
   }
   auth.clearFailures(ip, RATE_LIMIT_NAME);
+}
+
+route('GET', '/api/panel/hoy', 'public', ({ req, ip }) => {
+  checkPanelKey(req, ip);
 
   const today = localDate();
   const lastWeek = addDays(today, -7);
@@ -86,5 +91,82 @@ route('GET', '/api/panel/hoy', 'public', ({ req, ip }) => {
     semanaPasada: { ventas: previous.sales_count, importe: previous.sales },
     mejorDelMes: bestOfMonth(today, totals.sales),
     reparaciones: { pendientes: countRepairs('pending'), listas: countRepairs('ready') },
+  };
+});
+
+// The panel's «Negocio» screen: today, 7 days, 30 days or 12 months, against the period before.
+// Only numbers and category names: no customers, phones, NIFs, IMEIs, descriptions or staff.
+const PERIODS = { hoy: 1, 7: 7, 30: 30, 365: 365 };
+const summary = (t) => ({ ventas: t.sales_count, importe: t.sales, beneficio: t.profit, ticketMedio: t.avg_ticket,
+  margen: t.margin, gastos: t.expenses_operating, neto: t.net });
+
+function stockSummary(from, today) {
+  const daysSince = (date) => Math.round((new Date(`${today}T12:00:00`) - new Date(`${date}T12:00:00`)) / 864e5);
+  const inStock = all('SELECT brand, model, condition, cost, price, purchased_on FROM devices WHERE sold_on IS NULL');
+  const sold = get(`SELECT COUNT(*) AS n, AVG(julianday(sold_on) - julianday(purchased_on)) AS dias
+    FROM devices WHERE sold_on BETWEEN ? AND ?`, from, today);
+  return {
+    unidades: inStock.length,
+    coste: euros(inStock.reduce((sum, d) => sum + d.cost, 0)),
+    vendidos: sold.n,
+    diasHastaVender: sold.dias == null ? null : Math.round(sold.dias),
+    parados: inStock.map(d => ({ marca: d.brand, modelo: d.model, estado: d.condition === 'used' ? 'usado' : 'nuevo',
+        dias: daysSince(d.purchased_on), coste: euros(d.cost), precio: d.price == null ? null : euros(d.price) }))
+      .filter(d => d.dias >= 30).sort((a, b) => b.dias - a.dias).slice(0, 10),
+  };
+}
+
+route('GET', '/api/panel/negocio', 'public', ({ req, ip, query }) => {
+  checkPanelKey(req, ip);
+  const period = Object.hasOwn(PERIODS, query.periodo) ? query.periodo : '30';
+  const days = PERIODS[period];
+  const today = localDate();
+  const from = addDays(today, 1 - days);
+  // «Hoy» is compared with the same weekday last week; the rest with the equally long period just before.
+  const prevFrom = days === 1 ? addDays(today, -7) : addDays(from, -days);
+  const prevTo = days === 1 ? prevFrom : addDays(from, -1);
+  const SALES = "m.type='sale' AND m.deleted_at IS NULL AND m.date BETWEEN ? AND ?";
+  const byMonth = days > 60;
+
+  const serie = all(`SELECT ${byMonth ? 'substr(m.date,1,7)' : 'm.date'} AS clave,
+        SUM(CASE WHEN m.amount > 0 THEN 1 ELSE 0 END) AS ventas, SUM(m.amount) AS importe, SUM(m.profit) AS beneficio
+      FROM movements m WHERE ${SALES} GROUP BY clave ORDER BY clave`, from, today)
+    .map(withEuros('importe', 'beneficio'));
+  // The hour is only known when the sale was entered on the day it happened.
+  const porHora = all(`SELECT CAST(substr(m.created_at,12,2) AS INTEGER) AS hora, COUNT(*) AS ventas, SUM(m.amount) AS importe
+      FROM movements m WHERE ${SALES} AND m.amount > 0 AND substr(m.created_at,1,10) = m.date
+      GROUP BY hora ORDER BY hora`, from, today).map(withEuros('importe'));
+  const porDiaSemana = all(`SELECT CAST(strftime('%w', m.date) AS INTEGER) AS dia, COUNT(*) AS ventas,
+        SUM(m.amount) AS importe, COUNT(DISTINCT m.date) AS dias
+      FROM movements m WHERE ${SALES} AND m.amount > 0 GROUP BY dia ORDER BY dia`, from, today).map(withEuros('importe'));
+  const categorias = all(`SELECT COALESCE(c.name,'Sin categoría') AS nombre, COALESCE(c.color,'#64748b') AS color,
+        SUM(CASE WHEN m.amount > 0 THEN 1 ELSE 0 END) AS ventas, SUM(m.amount) AS importe, SUM(m.profit) AS beneficio
+      FROM movements m LEFT JOIN categories c ON c.id = m.category_id
+      WHERE ${SALES} GROUP BY c.id ORDER BY importe DESC LIMIT 12`, from, today).map(withEuros('importe', 'beneficio'));
+  const pagos = all(`SELECT CASE WHEN m.payment_method = '' THEN 'Sin indicar' ELSE m.payment_method END AS metodo,
+        COUNT(*) AS ventas, SUM(m.amount) AS importe
+      FROM movements m WHERE ${SALES} AND m.amount > 0 GROUP BY metodo ORDER BY importe DESC`, from, today)
+    .map(withEuros('importe'));
+  // Business expenses only: personal spending is not a cost of the shop.
+  const gastos = all(`SELECT COALESCE(c.name,'Sin categoría') AS nombre, COALESCE(c.expense_type,'operating') AS tipo, SUM(m.amount) AS importe
+      FROM movements m LEFT JOIN categories c ON c.id = m.category_id
+      WHERE m.type='expense' AND m.deleted_at IS NULL AND m.date BETWEEN ? AND ?
+        AND COALESCE(c.expense_type,'operating') <> 'personal'
+      GROUP BY c.id ORDER BY importe DESC LIMIT 8`, from, today).map(withEuros('importe'));
+
+  // This month so far against the same days of last month.
+  const monthStart = `${today.slice(0, 8)}01`;
+  const prevMonth = new Date(`${monthStart}T12:00:00`);
+  prevMonth.setMonth(prevMonth.getMonth() - 1);
+  const prevMonthStart = localDate(prevMonth);
+  const sameDay = addDays(prevMonthStart, Number(today.slice(8)) - 1);
+  const prevMonthEnd = sameDay < monthStart ? sameDay : addDays(monthStart, -1);
+
+  return {
+    periodo: period, desde: from, hasta: today, porMes: byMonth,
+    totales: summary(totalsFor(from, today)), anterior: summary(totalsFor(prevFrom, prevTo)),
+    serie, porHora, porDiaSemana, categorias, pagos, gastos,
+    stock: getSetting('modules').stock ? stockSummary(from, today) : null,
+    mes: { actual: summary(totalsFor(monthStart, today)), anteriorMismosDias: summary(totalsFor(prevMonthStart, prevMonthEnd)) },
   };
 });

@@ -580,6 +580,43 @@ test('the home panel reads the day with its own key and nothing else', async () 
   assert.equal((await read(created.key)).status, 401);
 });
 
+test('the home panel reads the business figures with the same key and no personal data', async () => {
+  const panel = client();
+  const read = (query, key) => panel('GET', `/api/panel/negocio${query}`, undefined, key === undefined ? {} : { 'X-Panel-Clave': key });
+  assert.equal((await read('?periodo=7')).status, 401);
+  const { data: { key } } = await admin('POST', '/api/admin/panel/key');
+  assert.equal((await read('?periodo=7')).status, 401);
+  assert.equal((await read('?periodo=7', 'f'.repeat(64))).status, 401);
+
+  const { status, data } = await read('?periodo=7', key);
+  assert.equal(status, 200);
+  assert.deepEqual(Object.keys(data).sort(), ['anterior', 'categorias', 'desde', 'gastos', 'hasta', 'mes', 'pagos',
+    'periodo', 'porDiaSemana', 'porHora', 'porMes', 'serie', 'stock', 'totales']);
+  assert.deepEqual([data.periodo, data.porMes], ['7', false]);
+  const summaryKeys = ['beneficio', 'gastos', 'importe', 'margen', 'neto', 'ticketMedio', 'ventas'];
+  for (const summary of [data.totales, data.anterior, data.mes.actual, data.mes.anteriorMismosDias]) {
+    assert.deepEqual(Object.keys(summary).sort(), summaryKeys);
+  }
+  const totals = (await admin('GET', `/api/admin/stats?from=${data.desde}&to=${data.hasta}`)).data.totals;
+  assert.deepEqual([data.totales.ventas, data.totales.importe, data.totales.beneficio], [totals.sales_count, totals.sales, totals.profit]);
+  assert.ok(data.categorias.length > 0 && data.stock.unidades >= 0);
+
+  const fallback = (await read('?periodo=abc', key)).data;
+  assert.equal(fallback.periodo, '30');
+  assert.equal((await read('?periodo=365', key)).data.porMes, true);
+
+  // Nothing about the people: customers, sellers, their phones, NIFs and IMEIs, or the staff.
+  const text = JSON.stringify([data, fallback]);
+  for (const personal of ['Customer', 'Ana Test', 'ANA TEST', 'Luis Test', 'Seller Name', '00000000T', '600000000', '699111222',
+    '699 111 222', 'Z9', 'Y8', '358000000000001', 'Street 1', 'GETAFE', 'Owner', 'Worker', 'owner', 'worker']) {
+    assert.ok(!text.includes(personal), personal);
+  }
+
+  assert.equal((await panel('POST', '/api/panel/negocio', {}, { 'X-Panel-Clave': key })).status, 404);
+  await admin('DELETE', '/api/admin/panel/key');
+  assert.equal((await read('?periodo=7', key)).status, 401);
+});
+
 test('shop files can be uploaded, downloaded and deleted', async () => {
   const content = Buffer.from('hello file');
   const upload = await admin('POST', '/api/admin/files', content, { 'Content-Type': 'text/plain', 'X-File-Name': 'note.txt', 'X-Folder': 'Contratos' });

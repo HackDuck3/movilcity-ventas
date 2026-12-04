@@ -34,7 +34,7 @@ src/
     purchases.js          Compras de móviles de segunda mano a particulares
     search.js             Buscador general
     stats.js              Cifras del panel del dueño
-    panel.js              Totales del día para el panel de casa, de solo lectura y con clave
+    panel.js              Cifras del día y del negocio para el panel de casa, de solo lectura y con clave
     quarter.js            Resumen trimestral para la gestoría y sus CSV
     settings.js           Guardar ajustes (con validación)
     users.js              Usuarios
@@ -155,6 +155,7 @@ El esquema completo, comentado, está al principio de `src/db.js`.
 ### Panel de casa
 
 - `GET /api/panel/hoy` es pública y solo comprueba la cabecera `X-Panel-Clave`. Devuelve los totales de hoy (ventas, importe, beneficio, ticket medio), los del mismo día de la semana pasada, si hoy es el mejor de ese día de la semana en el mes, y cuántas reparaciones hay pendientes y listas para recoger. Solo números: nunca nombres ni datos de clientes.
+- `GET /api/panel/negocio?periodo=hoy|7|30|365` (por defecto 30), con la misma clave, alimenta la pantalla «Negocio»: totales del periodo frente al anterior (hoy se compara con el mismo día de la semana pasada), la serie por día (por mes en el de 12 meses), ventas por hora y por día de la semana, categorías, formas de pago, gastos del negocio sin los personales, el mes en curso frente a los mismos días del anterior y, si el módulo de stock está activo, los móviles en stock y los que llevan 30 días o más. Solo números y nombres de categorías, marca y modelo: nunca clientes, teléfonos, NIF, IMEI, descripciones ni empleados.
 - La clave la genera el administrador en *Ajustes → Datos y copias* (`POST /api/admin/panel/key`) y se ve una sola vez: en la fila `secret:panel` de `settings` solo se guarda su SHA-256, que se compara en tiempo constante. `DELETE /api/admin/panel/key` la revoca.
 - Los fallos cuentan en el mismo límite de intentos que el login (`src/auth.js`), con un nombre propio para no bloquear a ningún usuario.
 - Las cifras salen de `totalsFor()` (`routes/stats.js`) y los estados de reparación de `STAGE_CONDITIONS` (`routes/repairs.js`), así que coinciden con el panel del dueño.
