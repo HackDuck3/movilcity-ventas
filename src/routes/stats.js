@@ -90,3 +90,5 @@ route('GET', '/api/admin/year', 'admin', ({ query }) => {
   }
   return { year, months, totals: totalsFor(`${year}-01-01`, `${year}-12-31`) };
 });
+
+module.exports = { totalsFor };

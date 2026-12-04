@@ -34,6 +34,7 @@ src/
     purchases.js          Compras de móviles de segunda mano a particulares
     search.js             Buscador general
     stats.js              Cifras del panel del dueño
+    panel.js              Totales del día para el panel de casa, de solo lectura y con clave
     quarter.js            Resumen trimestral para la gestoría y sus CSV
     settings.js           Guardar ajustes (con validación)
     users.js              Usuarios
@@ -150,6 +151,13 @@ El esquema completo, comentado, está al principio de `src/db.js`.
 
 - La contraseña y el token viven en la fila `secret:backup` de `settings`, fuera de `DEFAULT_SETTINGS`, porque los ajustes normales se envían a todos los usuarios.
 - `GET /api/backup/full` es pública y solo comprueba el token: lo que entrega ya va cifrado. La guía de uso es [COPIAS.md](COPIAS.md).
+
+### Panel de casa
+
+- `GET /api/panel/hoy` es pública y solo comprueba la cabecera `X-Panel-Clave`. Devuelve los totales de hoy (ventas, importe, beneficio, ticket medio), los del mismo día de la semana pasada, si hoy es el mejor de ese día de la semana en el mes, y cuántas reparaciones hay pendientes y listas para recoger. Solo números: nunca nombres ni datos de clientes.
+- La clave la genera el administrador en *Ajustes → Datos y copias* (`POST /api/admin/panel/key`) y se ve una sola vez: en la fila `secret:panel` de `settings` solo se guarda su SHA-256, que se compara en tiempo constante. `DELETE /api/admin/panel/key` la revoca.
+- Los fallos cuentan en el mismo límite de intentos que el login (`src/auth.js`), con un nombre propio para no bloquear a ningún usuario.
+- Las cifras salen de `totalsFor()` (`routes/stats.js`) y los estados de reparación de `STAGE_CONDITIONS` (`routes/repairs.js`), así que coinciden con el panel del dueño.
 
 ### Diseños de la factura
 

@@ -734,6 +734,7 @@ function renderDataTools(body) {
         <a class="btn btn-primary" href="/api/admin/backup">${icon('download')} Descargar copia (.db)</a>
       </div>
       <div class="card card-pad" style="grid-column:1/-1" data-full-backup></div>
+      <div class="card card-pad" style="grid-column:1/-1" data-panel-access></div>
       <div class="card card-pad" style="grid-column:1/-1">
         <h3>Importar movimientos desde CSV</h3>
         <p class="muted" style="margin-top:0">
@@ -839,6 +840,55 @@ function renderDataTools(body) {
     if (confirmed) saveBackupSettings({ new_token: true }, 'Token cambiado');
   });
   tryApi('/admin/backup/status').then(status => { if (status) renderFullBackup(status); });
+
+  // ---- Read-only key for the home panel
+  const panelAccess = find('[data-panel-access]');
+
+  function renderPanelAccess(status, newKey) {
+    const created = status.created_at
+      ? new Date(status.created_at).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : '';
+    panelAccess.innerHTML = `
+      <h3>Acceso del panel de casa</h3>
+      <p class="muted" style="margin-top:0">
+        Una clave para que el panel de casa lea los totales del día (ventas, importe, beneficio y reparaciones) sin iniciar sesión.
+        Solo sirve para leer esas cifras: no deja apuntar ni cambiar nada y no da nombres de clientes.
+        El panel la envía en la cabecera <code>X-Panel-Clave</code> a <code>${esc(location.origin)}/api/panel/hoy</code>.
+      </p>
+      ${newKey ? `
+        <p style="margin:0 0 6px"><b>Copia la clave ahora y pégala en el panel: no se volverá a mostrar.</b></p>
+        <pre class="faint" style="font-size:12px;margin:0 0 10px;white-space:pre-wrap;word-break:break-all;user-select:all" data-panel-key>${esc(newKey)}</pre>` : ''}
+      <p style="margin:0 0 10px">${status.configured ? `Clave <b>configurada</b>${created ? ` el ${esc(created)}` : ''}.` : 'No hay ninguna clave: el panel no puede leer nada.'}</p>
+      <div class="row" style="gap:10px">
+        ${newKey ? '<button class="btn btn-sm btn-primary" data-panel-copy>Copiar la clave</button>' : ''}
+        <button class="btn btn-sm" data-panel-generate="${status.configured ? 'replace' : ''}">${status.configured ? 'Generar clave nueva' : 'Generar clave'}</button>
+        ${status.configured ? '<button class="btn btn-sm btn-danger" data-panel-revoke>Revocar</button>' : ''}
+      </div>`;
+  }
+
+  on(panelAccess, 'click', '[data-panel-generate]', async (button) => {
+    if (button.dataset.panelGenerate === 'replace') {
+      const confirmed = await confirmDialog('La clave actual dejará de funcionar: tendrás que pegar la nueva en el panel.', { okText: 'Generar clave nueva' });
+      if (!confirmed) return;
+    }
+    const result = await tryApi('/admin/panel/key', { method: 'POST' });
+    if (result) renderPanelAccess(result, result.key);
+  });
+  on(panelAccess, 'click', '[data-panel-copy]', async () => {
+    const keyText = find('[data-panel-key]');
+    window.getSelection().selectAllChildren(keyText);
+    // The clipboard API only exists on https; on the local http address the classic copy command still works.
+    const copied = navigator.clipboard
+      ? await navigator.clipboard.writeText(keyText.textContent).then(() => true, () => false)
+      : document.execCommand('copy');
+    toast(copied ? 'Clave copiada' : 'Clave seleccionada: cópiala con Ctrl+C', copied ? 'ok' : undefined);
+  });
+  on(panelAccess, 'click', '[data-panel-revoke]', async () => {
+    const confirmed = await confirmDialog('El panel de casa dejará de poder leer los totales hasta que generes otra clave.', { okText: 'Revocar', danger: true });
+    if (!confirmed) return;
+    const status = await tryApi('/admin/panel/key', { method: 'DELETE' });
+    if (status) { toast('Clave revocada', 'ok'); renderPanelAccess(status); }
+  });
+  tryApi('/admin/panel').then(status => { if (status) renderPanelAccess(status); });
 
   const resetWord = find('[data-reset-confirm]');
   const resetButton = find('[data-reset]');

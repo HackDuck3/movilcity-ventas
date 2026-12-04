@@ -536,6 +536,50 @@ test('statistics, CSV export and import', async () => {
   assert.equal(backup.data.subarray(0, 15).toString(), 'SQLite format 3');
 });
 
+test('the home panel reads the day with its own key and nothing else', async () => {
+  const panel = client();
+  const read = (key) => panel('GET', '/api/panel/hoy', undefined, key === undefined ? {} : { 'X-Panel-Clave': key });
+
+  assert.equal((await admin('GET', '/api/admin/panel')).data.configured, false);
+  assert.equal((await read()).status, 401);
+  assert.equal((await read('anything')).status, 401);
+
+  const { data: created } = await admin('POST', '/api/admin/panel/key');
+  assert.match(created.key, /^[0-9a-f]{64}$/);
+  assert.equal((await read()).status, 401);
+  assert.equal((await read('0'.repeat(64))).status, 401);
+  const status = (await admin('GET', '/api/admin/panel')).data;
+  assert.deepEqual([status.configured, status.key], [true, undefined]);
+  assert.equal((await admin('GET', '/api/me')).data.settings['secret:panel'], undefined);
+
+  const { status: code, data } = await read(created.key);
+  assert.equal(code, 200);
+  assert.deepEqual(Object.keys(data).sort(),
+    ['beneficio', 'fecha', 'importe', 'mejorDelMes', 'reparaciones', 'semanaPasada', 'ticketMedio', 'ventas']);
+  assert.match(data.fecha, /^\d{4}-\d{2}-\d{2}$/);
+  assert.deepEqual(Object.keys(data.semanaPasada).sort(), ['importe', 'ventas']);
+  assert.deepEqual(Object.keys(data.reparaciones).sort(), ['listas', 'pendientes']);
+  const totals = (await admin('GET', `/api/admin/stats?from=${data.fecha}&to=${data.fecha}`)).data.totals;
+  assert.deepEqual([data.ventas, data.importe, data.beneficio, data.ticketMedio],
+    [totals.sales_count, totals.sales, totals.profit, totals.avg_ticket]);
+  assert.ok(Number.isInteger(data.reparaciones.pendientes) && Number.isInteger(data.reparaciones.listas));
+  assert.equal(data.mejorDelMes, data.importe > 0);
+
+  // Only numbers come out: no customer names, phones or NIFs.
+  const leaves = [data.ventas, data.importe, data.beneficio, data.ticketMedio, ...Object.values(data.semanaPasada), ...Object.values(data.reparaciones)];
+  assert.ok(leaves.every(value => typeof value === 'number'));
+  for (const personal of ['Customer', 'Ana Test', 'Luis Test', '600000000', '699']) assert.ok(!JSON.stringify(data).includes(personal), personal);
+
+  // The key opens this one reading and nothing else.
+  for (const method of ['POST', 'PUT', 'DELETE']) assert.equal((await panel(method, '/api/panel/hoy', {}, { 'X-Panel-Clave': created.key })).status, 404);
+  assert.equal((await panel('GET', '/api/admin/stats', undefined, { 'X-Panel-Clave': created.key })).status, 401);
+  assert.equal((await panel('POST', '/api/movements', { type: 'sale', amount: 1 }, { 'X-Panel-Clave': created.key })).status, 401);
+  assert.deepEqual((await read(created.key)).data, data);
+
+  assert.equal((await admin('DELETE', '/api/admin/panel/key')).data.configured, false);
+  assert.equal((await read(created.key)).status, 401);
+});
+
 test('shop files can be uploaded, downloaded and deleted', async () => {
   const content = Buffer.from('hello file');
   const upload = await admin('POST', '/api/admin/files', content, { 'Content-Type': 'text/plain', 'X-File-Name': 'note.txt', 'X-Folder': 'Contratos' });

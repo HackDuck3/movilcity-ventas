@@ -225,3 +225,5 @@ route('POST', '/api/repairs/:id/void', 'admin', ({ params }) => {
   run('UPDATE repairs SET voided = 1 WHERE id = ?', findRepair(params.id).id);
   return { ok: true };
 });
+
+module.exports = { STAGE_CONDITIONS };

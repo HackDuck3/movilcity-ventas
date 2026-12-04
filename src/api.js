@@ -12,6 +12,7 @@ require('./routes/purchases');
 require('./routes/notices');
 require('./routes/search');
 require('./routes/stats');
+require('./routes/panel');
 require('./routes/quarter');
 require('./routes/settings');
 require('./routes/users');
