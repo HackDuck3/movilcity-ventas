@@ -26,7 +26,7 @@ Se instala en un servidor propio (Umbrel, Docker o una Raspberry Pi) y se usa de
 | **Tickets y facturas** | Factura simplificada (ticket) y factura completa, cada una con su numeración. Tres diseños a elegir, garantía por tipo de producto, IVA desglosado opcional, conversión de ticket en factura y devoluciones con su documento rectificativo. |
 | **Reparaciones** | De móviles y de portátiles. Resguardo con los datos del equipo, las averías, la fecha prevista, la señal y el coste de la pieza. Seguimiento *en reparación → lista → recogida*, aviso por WhatsApp y cobro en caja al entregar. |
 | **Clientes** | Se guardan solos al hacer una factura o una reparación. Al escribir un nombre o un teléfono se rellenan sus datos, y su ficha reúne todo lo que ha comprado y reparado. |
-| **Stock** | Alta de cada móvil con su IMEI y su coste. Al venderlo, el beneficio se calcula solo. |
+| **Stock** | Alta de cada móvil con su IMEI, su coste, su RAM y su almacenamiento. Al venderlo, el beneficio se calcula solo. Etiquetas de precio a color para el escaparate, de todos los móviles a la vez, de uno solo o de otros productos, en una hoja A4 para recortar. |
 | **Compras** | Compra de móviles usados a particulares, con contrato para firmar, foto del documento de identidad y registro exportable. |
 | **Buscar** | Una sola caja para tickets, facturas, reparaciones, stock, compras y movimientos. |
 | **Panel** | Ventas, beneficio y gastos por día, mes o año, comparados con el periodo anterior, y un resumen trimestral para la gestoría. Solo para administradores. |

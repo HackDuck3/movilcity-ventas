@@ -32,6 +32,8 @@ function fieldsFromBody(body) {
   const fields = {
     brand: str(body.brand, 60),
     model: str(body.model, 80),
+    ram: str(body.ram, 20),
+    storage: str(body.storage, 20),
     imei: str(body.imei, 40),
     condition: body.condition === 'used' ? 'used' : 'new',
     cost: cents(body.cost),
@@ -61,9 +63,9 @@ route('GET', '/api/stock', 'user', ({ user, query }) => {
 route('POST', '/api/admin/stock', 'admin', ({ user, body }) => {
   requireModule();
   const f = fieldsFromBody(body);
-  const { id } = run(`INSERT INTO devices (brand, model, imei, condition, cost, price, notes, purchased_on, user_id)
-                      VALUES (?,?,?,?,?,?,?,?,?)`,
-    f.brand, f.model, f.imei, f.condition, f.cost, f.price, f.notes, f.purchased_on, user.id);
+  const { id } = run(`INSERT INTO devices (brand, model, ram, storage, imei, condition, cost, price, notes, purchased_on, user_id)
+                      VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    f.brand, f.model, f.ram, f.storage, f.imei, f.condition, f.cost, f.price, f.notes, f.purchased_on, user.id);
   return { ok: true, id };
 });
 
@@ -75,8 +77,8 @@ route('POST', '/api/admin/stock/bulk', 'admin', ({ user, body }) => {
   const repeated = devices.find(device => device.imei && get('SELECT 1 AS found FROM devices WHERE imei = ? AND sold_on IS NULL', device.imei));
   if (repeated) fail(400, `El IMEI ${repeated.imei} ya está en stock`);
   tx(() => devices.forEach(f => run(
-    `INSERT INTO devices (brand, model, imei, condition, cost, price, notes, purchased_on, user_id) VALUES (?,?,?,?,?,?,?,?,?)`,
-    f.brand, f.model, f.imei, f.condition, f.cost, f.price, f.notes, f.purchased_on, user.id)));
+    `INSERT INTO devices (brand, model, ram, storage, imei, condition, cost, price, notes, purchased_on, user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    f.brand, f.model, f.ram, f.storage, f.imei, f.condition, f.cost, f.price, f.notes, f.purchased_on, user.id)));
   return { ok: true, added: devices.length };
 });
 
@@ -84,8 +86,8 @@ route('PUT', '/api/admin/stock/:id', 'admin', ({ params, body }) => {
   const device = findDevice(params.id);
   if (device.sold_on) fail(400, 'Este móvil ya está vendido');
   const f = fieldsFromBody(body);
-  run('UPDATE devices SET brand=?, model=?, imei=?, condition=?, cost=?, price=?, notes=?, purchased_on=? WHERE id=?',
-    f.brand, f.model, f.imei, f.condition, f.cost, f.price, f.notes, f.purchased_on, device.id);
+  run('UPDATE devices SET brand=?, model=?, ram=?, storage=?, imei=?, condition=?, cost=?, price=?, notes=?, purchased_on=? WHERE id=?',
+    f.brand, f.model, f.ram, f.storage, f.imei, f.condition, f.cost, f.price, f.notes, f.purchased_on, device.id);
   return { ok: true };
 });
 
@@ -104,7 +106,8 @@ route('POST', '/api/stock/:id/sell', 'user', ({ user, params, body }) => {
   if (!price || price <= 0) fail(400, 'Indica el precio de venta');
 
   return tx(() => {
-    const description = [device.brand, device.model, device.imei && `IMEI ${device.imei}`].filter(Boolean).join(' ');
+    const memory = [device.ram, device.storage].filter(Boolean).join('/');
+    const description = [device.brand, device.model, memory, device.imei && `IMEI ${device.imei}`].filter(Boolean).join(' ');
     const movementId = recordSale({
       category_id: body.category_id,
       amount: euros(price),

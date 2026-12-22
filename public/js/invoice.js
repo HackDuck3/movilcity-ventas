@@ -232,13 +232,13 @@ function pageSize(format, printRoot) {
 
 // The browser print dialog doubles as "Save as PDF".
 // format: 'a4' | 'a4-landscape' | 'ticket'
-export function printDocument(html, { format = 'a4', filename = 'documento' } = {}) {
+export function printDocument(html, { format = 'a4', filename = 'documento', margin = '0' } = {}) {
   const root = document.getElementById('print-root');
   root.innerHTML = html;
   // On screen the ticket is centred; on paper it starts where the print head does.
   if (format === 'ticket') root.firstElementChild.style.marginLeft = `${Number(state.settings.invoice.ticket_margin_left) || 0}mm`;
   const style = document.createElement('style');
-  style.textContent = `@page { size: ${pageSize(format, root)}; margin: 0; }`;
+  style.textContent = `@page { size: ${pageSize(format, root)}; margin: ${margin}; }`;
   document.head.appendChild(style);
   const previousTitle = document.title;
   document.title = filename;

@@ -9,11 +9,25 @@ const KNOWN_BRANDS = ['Samsung', 'Apple', 'iPhone', 'Xiaomi', 'Redmi', 'Poco', '
 const toNumber = (text) => Number(text.replace(',', '.'));
 const titleCase = (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
 
-// "2 SAMSUNG GALAXY A17 5G BLACK=" → { brand: 'Samsung', model: 'GALAXY A17 5G BLACK' }
+// RAM and storage as suppliers write them: "4GB 128GB", "4/128", "8GB+256GB", "4GB RAM 128GB" or only "128GB".
+const RAM_AND_STORAGE = /\b(\d{1,2})\s*(?:GB\s*(?:RAM\s*)?[+/]?|[+/])\s*(\d{2,4}|1|2)\s*(GB|TB)?\b/i;
+const STORAGE_ONLY = /\b(\d{2,4}|1|2)\s*(GB|TB)\b/i;
+
+// "GALAXY A07 4GB 128GB LIGHT VIOLET" → { model: 'GALAXY A07 LIGHT VIOLET', ram: '4 GB', storage: '128 GB' }
+export function splitMemory(model) {
+  const tidy = (text) => text.replace(/\s{2,}/g, ' ').trim();
+  const both = model.match(RAM_AND_STORAGE);
+  if (both) return { model: tidy(model.replace(both[0], ' ')), ram: `${both[1]} GB`, storage: `${both[2]} ${(both[3] || 'GB').toUpperCase()}` };
+  const storage = model.match(STORAGE_ONLY);
+  if (storage) return { model: tidy(model.replace(storage[0], ' ')), ram: '', storage: `${storage[1]} ${storage[2].toUpperCase()}` };
+  return { model: tidy(model), ram: '', storage: '' };
+}
+
+// "2 SAMSUNG GALAXY A17 5G BLACK=" → { brand: 'Samsung', model: 'GALAXY A17 5G BLACK', ram: '', storage: '' }
 function splitBrandAndModel(description) {
   const words = description.split(/\s+/).filter(Boolean);
   const brand = KNOWN_BRANDS.find(known => known.toLowerCase() === (words[0] || '').toLowerCase());
-  return brand ? { brand, model: words.slice(1).join(' ') } : { brand: titleCase(words[0] || ''), model: words.slice(1).join(' ') };
+  return { brand: brand || titleCase(words[0] || ''), ...splitMemory(words.slice(1).join(' ')) };
 }
 
 // The description of a line is the text before its IMEIs, without the prices and totals of the previous line.
@@ -32,7 +46,7 @@ function pricesByPosition(prices, imeiCounts) {
 }
 
 /**
- * Returns one entry per IMEI found: [{ brand, model, imei, cost }].
+ * Returns one entry per IMEI found: [{ brand, model, ram, storage, imei, cost }].
  * A line is: description, then its IMEIs, then the unit price (the first amount in € after the IMEIs).
  */
 export function parseDeliveryNote(text) {
@@ -55,5 +69,5 @@ export function parseDeliveryNote(text) {
     : pricesByPosition(trailingPrices, lines.map(line => line.imeis.length));
 
   return lines.flatMap((line, index) =>
-    line.imeis.map(imei => ({ brand: line.brand, model: line.model, imei, cost: costs[index] })));
+    line.imeis.map(imei => ({ brand: line.brand, model: line.model, ram: line.ram, storage: line.storage, imei, cost: costs[index] })));
 }

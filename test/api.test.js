@@ -274,6 +274,35 @@ test('selling a phone from stock records the sale with its profit', async () => 
   assert.equal((await admin('DELETE', `/api/admin/stock/${device.data.id}`)).status, 400);
 });
 
+test('a phone keeps its RAM and storage for its label and its sale', async () => {
+  const category = (await admin('GET', '/api/categories')).data.find(c => c.name === 'Movil');
+  const { data: { id } } = await admin('POST', '/api/admin/stock', { brand: 'Brand', model: 'A07', ram: '4 GB', storage: '128 GB', imei: '3511', cost: 90 });
+  const listed = (await admin('GET', '/api/stock')).data.find(device => device.id === id);
+  assert.deepEqual([listed.ram, listed.storage, listed.price], ['4 GB', '128 GB', null]);
+
+  await admin('PUT', `/api/admin/stock/${id}`, { ...listed, storage: '256 GB', price: 129.9 });
+  const edited = (await admin('GET', '/api/stock')).data.find(device => device.id === id);
+  assert.deepEqual([edited.storage, edited.price], ['256 GB', 129.9]);
+
+  const bulk = await admin('POST', '/api/admin/stock/bulk', { devices: [{ brand: 'Brand', model: 'A17', ram: '8 GB', storage: '256 GB', imei: '3512', cost: 150 }] });
+  assert.equal(bulk.status, 200);
+  assert.equal((await admin('GET', '/api/stock?q=3512')).data[0].ram, '8 GB');
+
+  const sold = await admin('POST', `/api/stock/${id}/sell`, { price: 129.9, category_id: category.id, payment_method: 'Tarjeta' });
+  assert.match(sold.data.description, /A07 4 GB\/256 GB IMEI 3511/);
+  await admin('DELETE', `/api/movements/${sold.data.movement_id}`);
+  const other = (await admin('GET', '/api/stock?q=3512')).data[0];
+  await admin('DELETE', `/api/admin/stock/${other.id}`);
+});
+
+test('the label design comes with the settings and its colours are checked', async () => {
+  const labels = (await admin('GET', '/api/me')).data.settings.labels;
+  assert.deepEqual([labels.template, labels.width_mm, labels.joined], ['band', 58, true]);
+  const saved = await admin('PUT', '/api/admin/settings/labels', { template: 'pill', color_accent: 'red; display:none', price_mm: '11', joined: false });
+  assert.deepEqual([saved.data.template, saved.data.color_accent, saved.data.price_mm, saved.data.joined], ['pill', '#1f5fbf', 11, false]);
+  await admin('PUT', '/api/admin/settings/labels', { template: 'band', price_mm: 9, joined: true });
+});
+
 test('buying a used phone adds it to stock, records the expense and keeps the identity document private', async () => {
   const expense = (await admin('GET', '/api/categories')).data.find(c => c.name === 'Compra de móviles');
   const seller = { seller_name: 'Seller Name', seller_nif: '00000000T', seller_address: 'Street 1', model: 'Used A5', imei: '358000000000001', price: 80 };

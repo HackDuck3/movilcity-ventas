@@ -54,7 +54,8 @@ public/
     customer-picker.js    Sugerencias de clientes al escribir nombre, NIF o teléfono
     notice.js             Comunicado imprimible y el marcado sencillo de su texto (#, -, |, **)
     purchase-contract.js  Contrato imprimible de compra de segunda mano (dos copias A4)
-    delivery-note.js      Lee el texto de un albarán de proveedor (modelo, IMEIs y precio)
+    delivery-note.js      Lee el texto de un albarán de proveedor (modelo, RAM, almacenamiento, IMEIs y precio)
+    labels.js             Etiquetas de precio del escaparate y la hoja A4 donde se imprimen
     movement-form.js      Formulario de venta/gasto
     charts.js             Gráficos SVG
     views/                Una pantalla por archivo
@@ -151,6 +152,15 @@ El esquema completo, comentado, está al principio de `src/db.js`.
 
 - La contraseña y el token viven en la fila `secret:backup` de `settings`, fuera de `DEFAULT_SETTINGS`, porque los ajustes normales se envían a todos los usuarios.
 - `GET /api/backup/full` es pública y solo comprueba el token: lo que entrega ya va cifrado. La guía de uso es [COPIAS.md](COPIAS.md).
+
+### Etiquetas del escaparate
+
+- `public/js/labels.js` dibuja cada etiqueta en milímetros con uno de los tres diseños de `LABEL_TEMPLATES` (`band`, `stamp`, `pill`) y las coloca en hojas A4 que se imprimen con `printDocument()`. Las mismas funciones dan la vista previa de *Ajustes → Etiquetas*, así que lo que se ve es lo que sale.
+- El diseño es el ajuste `labels` (diseño, letra, tres colores, tamaños en mm y si van pegadas). Las letras son del sistema (`LABEL_FONTS`) para imprimir sin descargar nada.
+- *Pegadas*: sin hueco ni esquinas redondeadas, con una línea discontinua para cortar varias a la vez. Sin esa opción van separadas 3 mm.
+- En *Stock* se eligen móviles con las casillas (o todos), o uno con su botón de etiqueta. Si a alguno le falta el precio de venta, el administrador lo escribe en ese momento y se guarda en el móvil; un trabajador solo ve cuáles faltan.
+- La RAM y el almacenamiento son columnas de `devices` (`ram`, `storage`). `splitMemory()` de `delivery-note.js` los separa del modelo al leer un albarán y, para los móviles guardados antes, al imprimir su etiqueta (sin cambiar lo guardado).
+- *Etiquetas de otros productos* (portátiles, tablets, accesorios…) se escriben a mano con dos detalles libres y no se guardan.
 
 ### Panel de casa
 

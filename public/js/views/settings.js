@@ -2,13 +2,14 @@
 import {
   api, state, esc, icon, toast, modal, applyAppearance, moneyInput, parseMoney, today, confirmDialog, on, reloadView, tryApi,
 } from '../core.js';
+import { LABEL_TEMPLATES, LABEL_FONTS, labelStyle, labelHtml, labelsPerPage } from '../labels.js';
 
 // The settings menu. A tab is either a form generated from SCHEMAS or one of the custom screens in CUSTOM_TABS.
 const TAB_GROUPS = [
   { title: 'Negocio', tabs: [['tienda', 'Tienda'], ['apariencia', 'Apariencia'], ['modulos', 'Módulos']] },
   { title: 'Catálogo', tabs: [['productos', 'Productos'], ['gastos', 'Motivos de gasto']] },
   { title: 'Equipo', tabs: [['usuarios', 'Usuarios'], ['permisos', 'Permisos']] },
-  { title: 'Mostrador', tabs: [['ventas', 'Ventas'], ['facturas', 'Tickets y facturas'], ['reparaciones', 'Reparaciones'], ['compras', 'Compras']] },
+  { title: 'Mostrador', tabs: [['ventas', 'Ventas'], ['facturas', 'Tickets y facturas'], ['reparaciones', 'Reparaciones'], ['compras', 'Compras'], ['etiquetas', 'Etiquetas']] },
   { title: 'Datos', tabs: [['archivos', 'Archivos'], ['datos', 'Datos y copias']] },
 ];
 const DEFAULT_TAB = 'tienda';
@@ -283,6 +284,7 @@ const CUSTOM_TABS = {
   gastos: (body) => renderCategories(body, 'expense'),
   usuarios: renderUsers,
   datos: renderDataTools,
+  etiquetas: renderLabels,
 };
 
 // Changing these groups alters the menu or the theme, so the layout is redrawn after saving.
@@ -498,6 +500,82 @@ async function renderSchemaForm(body, schema) {
     if (GROUPS_THAT_AFFECT_LAYOUT.includes(schema.key)) window.dispatchEvent(new Event('layout-refresh'));
     toast('Ajustes guardados', 'ok');
   });
+}
+
+// ---- Shop-window price labels: one design for every label, previewed at real size
+const LABEL_SAMPLE = { name: 'Samsung Galaxy A16', details: ['4 GB RAM', '128 GB'], price: 169 };
+const LABEL_SIZES = [
+  ['model_mm', 'Modelo', 2.5, 12, 0.5], ['specs_mm', 'Memorias y detalles', 2, 8, 0.1], ['price_mm', 'Precio', 4, 20, 0.5],
+  ['width_mm', 'Ancho', 35, 100, 1], ['height_mm', 'Alto', 20, 90, 1], ['radius_mm', 'Esquinas', 0, 10, 0.5],
+];
+const LABEL_COLORS = [['color_accent', 'Color principal'], ['color_background', 'Fondo'], ['color_text', 'Texto']];
+
+async function renderLabels(body) {
+  const values = { ...(await api('/admin/settings')).labels };
+  body.innerHTML = `
+    <form class="card card-pad" data-form style="max-width:900px">
+      <div class="notice" style="margin-bottom:16px">Las etiquetas se imprimen en una hoja A4 en la impresora normal, a color. Se sacan desde <b>Stock</b>: todos los móviles a la vez, uno solo o productos que no están en el stock.</div>
+      <h3 class="settings-section">Diseño</h3>
+      <p class="muted" style="margin:0 0 12px">Pulsa el que quieras. Se ven a tamaño real.</p>
+      <div class="label-previews" data-previews></div>
+      <h3 class="settings-section">Letra y colores</h3>
+      <div class="settings-grid">
+        <label class="field">Letra<select name="font">${Object.entries(LABEL_FONTS).map(([key, [label]]) => `<option value="${key}">${label}</option>`).join('')}</select></label>
+        ${LABEL_COLORS.map(([name, label]) => `
+          <label class="field">${label}<span class="color-input"><input type="color" name="${name}"><code></code></span></label>`).join('')}
+      </div>
+      <h3 class="settings-section">Tamaños <span class="hint">en milímetros</span></h3>
+      <div class="settings-grid">
+        ${LABEL_SIZES.map(([name, label, min, max, step]) => `
+          <label class="field">${label} <span class="hint" data-size-value="${name}"></span>
+            <input type="range" name="${name}" min="${min}" max="${max}" step="${step}"></label>`).join('')}
+      </div>
+      <h3 class="settings-section">Hoja A4</h3>
+      <div class="settings-grid">
+        <label class="check wide"><input type="checkbox" name="joined">
+          <span><b>Etiquetas pegadas</b><span class="muted">Sin hueco entre ellas: se cortan varias a la vez con cortes rectos. Sin esta opción quedan separadas 3 mm y conservan las esquinas redondeadas.</span></span></label>
+        <div class="muted wide" data-per-page></div>
+      </div>
+      <div class="row" style="margin-top:18px"><button class="btn btn-primary" type="submit">Guardar cambios</button></div>
+    </form>`;
+  const form = body.querySelector('[data-form]');
+  const { elements } = form;
+  elements.font.value = values.font;
+  for (const [name] of LABEL_COLORS) elements[name].value = values[name];
+  for (const [name] of LABEL_SIZES) elements[name].value = values[name];
+  elements.joined.checked = values.joined;
+
+  function readForm() {
+    values.font = elements.font.value;
+    for (const [name] of LABEL_COLORS) values[name] = elements[name].value;
+    for (const [name] of LABEL_SIZES) values[name] = Number(elements[name].value);
+    values.joined = elements.joined.checked;
+  }
+
+  function renderPreview() {
+    readForm();
+    for (const [name] of LABEL_COLORS) elements[name].nextElementSibling.textContent = values[name];
+    for (const [name] of LABEL_SIZES) form.querySelector(`[data-size-value="${name}"]`).textContent = `${values[name]} mm`;
+    body.querySelector('[data-previews]').innerHTML = Object.entries(LABEL_TEMPLATES).map(([key, label]) => `
+      <div class="label-preview ${values.template === key ? 'on' : ''}">
+        <button type="button" data-template="${key}" title="Usar ${label}">${labelHtml(LABEL_SAMPLE, labelStyle({ ...values, template: key }))}</button>
+        <span class="muted">${label}</span>
+      </div>`).join('');
+    const { columns, rows, total } = labelsPerPage(labelStyle(values));
+    body.querySelector('[data-per-page]').textContent = `Caben ${total} etiquetas por hoja (${columns} × ${rows}).`;
+  }
+
+  form.addEventListener('input', renderPreview);
+  on(form, 'click', '[data-template]', (button) => { values.template = button.dataset.template; renderPreview(); });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    readForm();
+    const saved = await tryApi('/admin/settings/labels', { method: 'PUT', body: values });
+    if (!saved) return;
+    state.settings.labels = saved;
+    toast('Diseño de las etiquetas guardado', 'ok');
+  });
+  renderPreview();
 }
 
 // ---- Products and expense reasons

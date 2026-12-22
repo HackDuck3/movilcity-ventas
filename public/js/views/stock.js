@@ -2,18 +2,26 @@
 import {
   state, esc, icon, money, fmtDate, today, toast, isAdmin, parseMoney, moneyInput, confirmDialog, modal, debounce, on, tryApi, asksPaymentMethod, paymentOptions, paymentChosen,
 } from '../core.js';
-import { parseDeliveryNote } from '../delivery-note.js';
+import { parseDeliveryNote, splitMemory } from '../delivery-note.js';
+import { printLabels } from '../labels.js';
 
 const CONDITIONS = { new: 'Nuevo', used: 'Segunda mano' };
 // Warranty proposed on the ticket for each condition; names must match Settings → Tickets y facturas.
 const WARRANTY_BY_CONDITION = { new: 'Producto nuevo', used: 'Segunda mano / reacondicionado' };
 
 const deviceName = (device) => [device.brand, device.model].filter(Boolean).join(' ');
+const deviceMemory = (device) => [device.ram && `${device.ram} RAM`, device.storage].filter(Boolean);
+// Phones added before RAM and storage had their own fields carry them in the model, e.g. "A7 PRO 4GB/128GB".
+function labelFor(device) {
+  if (device.ram || device.storage) return { name: deviceName(device), details: deviceMemory(device), price: device.price };
+  const { model, ram, storage } = splitMemory(device.model);
+  return { name: deviceName({ ...device, model }), details: deviceMemory({ ram, storage }), price: device.price };
+}
 
 function ticketUrl(device, movementId, price) {
   const query = new URLSearchParams({
     venta: movementId,
-    desc: `Movil ${deviceName(device)}`,
+    desc: [`Movil ${deviceName(device)}`, device.ram, device.storage].filter(Boolean).join(' '),
     precio: price,
     garantia: WARRANTY_BY_CONDITION[device.condition],
   });
@@ -21,13 +29,14 @@ function ticketUrl(device, movementId, price) {
   return `#/tickets/nueva?${query}`;
 }
 
-function devicesTable(devices, showSold) {
+function devicesTable(devices, showSold, selected) {
   if (!devices.length) {
     return `<div class="empty">${showSold ? 'Todavía no se ha vendido ningún móvil del stock' : 'No hay móviles en stock'}</div>`;
   }
   const showCost = devices.some(device => device.cost !== undefined);
   const actions = (device) => (showSold ? '' : `
     <div class="row-actions">
+      <button class="btn btn-ghost btn-icon" data-label="${device.id}" title="Imprimir su etiqueta">${icon('tag')}</button>
       <button class="btn btn-primary btn-sm" data-sell="${device.id}">Vender</button>
       ${isAdmin() ? `
         <button class="btn btn-ghost btn-icon" data-edit="${device.id}" title="Editar">${icon('edit')}</button>
@@ -35,7 +44,10 @@ function devicesTable(devices, showSold) {
     </div>`);
   const row = (device) => `
     <tr>
-      <td><b>${esc(deviceName(device))}</b>${device.notes ? `<div class="desc">${esc(device.notes)}</div>` : ''}</td>
+      ${showSold ? '' : `<td><input type="checkbox" data-select="${device.id}" ${selected.has(device.id) ? 'checked' : ''} aria-label="Elegir para etiquetas"></td>`}
+      <td><b>${esc(deviceName(device))}</b>
+        ${deviceMemory(device).length ? `<div class="desc">${esc(deviceMemory(device).join(' · '))}</div>` : ''}
+        ${device.notes ? `<div class="desc">${esc(device.notes)}</div>` : ''}</td>
       <td class="muted">${esc(device.imei || '—')}</td>
       <td>${CONDITIONS[device.condition]}</td>
       ${showCost ? `<td class="r num">${money(device.cost)}</td>` : ''}
@@ -46,8 +58,9 @@ function devicesTable(devices, showSold) {
   return `
     <table class="t">
       <thead><tr>
+        ${showSold ? '' : `<th><input type="checkbox" data-select-all ${devices.every(device => selected.has(device.id)) ? 'checked' : ''} aria-label="Elegir todos"></th>`}
         <th>Móvil</th><th>IMEI</th><th>Estado</th>${showCost ? '<th class="r">Coste</th>' : ''}
-        <th class="r">Precio previsto</th><th>${showSold ? 'Vendido' : 'Comprado'}</th><th></th>
+        <th class="r">Precio de venta</th><th>${showSold ? 'Vendido' : 'Comprado'}</th><th></th>
       </tr></thead>
       <tbody>${devices.map(row).join('')}</tbody>
     </table>`;
@@ -62,11 +75,13 @@ function summaryHtml(devices) {
 export async function stockView(root) {
   let showSold = false;
   let devices = [];
+  const selected = new Set();
 
   root.innerHTML = `
     <div class="page-head">
       <div><h1>Stock de móviles</h1><div class="sub">Al vender un móvil, el beneficio y el IMEI se rellenan solos</div></div>
       <span class="spacer"></span>
+      <button class="btn" data-other-labels>${icon('tag')} Etiquetas de otros productos</button>
       ${isAdmin() ? `
         <button class="btn" data-add-delivery-note>${icon('file')} Añadir albarán</button>
         <button class="btn btn-primary" data-add>${icon('plus')} Añadir móvil</button>` : ''}
@@ -78,6 +93,7 @@ export async function stockView(root) {
           <button data-show="sold">Vendidos</button>
         </div>
         <input type="search" data-search placeholder="Buscar por marca, modelo o IMEI…" style="flex:1;min-width:200px">
+        <button class="btn" data-print-labels>${icon('print')} Imprimir etiquetas</button>
       </div>
     </div>
     <div data-summary></div>
@@ -95,8 +111,112 @@ export async function stockView(root) {
     const loaded = await tryApi(`/stock?${query}`);
     if (!loaded) return;
     devices = loaded;
+    for (const id of selected) if (!devices.some(device => device.id === id)) selected.delete(id);
+    root.querySelector('[data-print-labels]').hidden = showSold;
     root.querySelector('[data-summary]').innerHTML = showSold ? '' : summaryHtml(devices);
-    root.querySelector('[data-list]').innerHTML = devicesTable(devices, showSold);
+    renderList();
+  }
+
+  function renderList() {
+    root.querySelector('[data-list]').innerHTML = devicesTable(devices, showSold, selected);
+    const button = root.querySelector('[data-print-labels]');
+    button.innerHTML = `${icon('print')} Imprimir etiquetas${selected.size ? ` (${selected.size})` : ''}`;
+  }
+
+  // Every label needs its sale price: the admin can type the missing ones here, a worker is told which they are.
+  async function printDeviceLabels(list) {
+    if (!list.length) return toast('Elige los móviles con las casillas, o todos con la de arriba', 'err');
+    const missing = list.filter(device => device.price == null);
+    if (!missing.length) return printLabels(list.map(labelFor), state.settings.labels);
+    if (!isAdmin()) {
+      return toast(`Falta el precio de venta de: ${missing.map(deviceName).join(', ')}. Pídeselo al administrador.`, 'err');
+    }
+    openMissingPricesDialog(missing, () => printLabels(list.map(labelFor), state.settings.labels));
+  }
+
+  function openMissingPricesDialog(missing, afterSaving) {
+    modal({
+      title: 'Falta el precio de venta',
+      body: `
+        <div class="notice" style="margin-bottom:12px">Estos móviles no tienen precio de venta. Ponlo para imprimir sus etiquetas; se guarda en el stock.</div>
+        <table class="t">
+          <thead><tr><th>Móvil</th><th>IMEI</th><th>Precio de venta (€)</th></tr></thead>
+          <tbody>${missing.map(device => `
+            <tr>
+              <td><b>${esc(deviceName(device))}</b><div class="desc">${esc(deviceMemory(device).join(' · '))}</div></td>
+              <td class="muted">${esc(device.imei || '—')}</td>
+              <td><input class="money" data-missing-price="${device.id}" inputmode="decimal" placeholder="0,00" style="width:110px"></td>
+            </tr>`).join('')}</tbody>
+        </table>`,
+      foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>Guardar e imprimir</button>`,
+      wide: true,
+      onMount: (dialog, close) => {
+        dialog.querySelector('[data-ok]').onclick = async () => {
+          const prices = missing.map(device => [device, parseMoney(dialog.querySelector(`[data-missing-price="${device.id}"]`).value)]);
+          if (prices.some(([, price]) => !Number.isFinite(price) || price <= 0)) return toast('Pon el precio de venta de todos', 'err');
+          for (const [device, price] of prices) {
+            const saved = await tryApi(`/admin/stock/${device.id}`, { method: 'PUT', body: { ...device, price } });
+            if (!saved) return;
+            device.price = price;
+          }
+          close();
+          afterSaving();
+          load();
+        };
+      },
+    });
+  }
+
+  // Laptops, tablets, accessories…: typed here and printed with the same design, nothing is saved.
+  function openOtherLabelsDialog() {
+    const emptyRow = () => ({ name: '', detail1: '', detail2: '', price: '', copies: '1' });
+    const rows = [emptyRow()];
+    const rowHtml = (row, index) => `
+      <tr data-row="${index}">
+        <td><input type="text" data-field="name" value="${esc(row.name)}" placeholder="iPad 10.ª generación" style="min-width:180px"></td>
+        <td><input type="text" data-field="detail1" value="${esc(row.detail1)}" placeholder="64 GB" style="width:110px"></td>
+        <td><input type="text" data-field="detail2" value="${esc(row.detail2)}" placeholder="Wi-Fi" style="width:110px"></td>
+        <td><input type="text" data-field="price" class="num" value="${esc(row.price)}" inputmode="decimal" placeholder="0,00" style="width:90px"></td>
+        <td><input type="number" data-field="copies" value="${esc(row.copies)}" min="1" max="50" style="width:64px"></td>
+        <td><button type="button" class="btn btn-ghost btn-icon" data-remove-row title="Quitar">${icon('trash')}</button></td>
+      </tr>`;
+    modal({
+      title: 'Etiquetas de otros productos',
+      wide: true,
+      body: `
+        <p class="muted" style="margin:0 0 12px">Escribe el nombre, hasta dos detalles (capacidad, color, tamaño…) y el precio. Salen con el mismo diseño que las de los móviles.</p>
+        <div class="table-wrap">
+          <table class="t">
+            <thead><tr><th>Producto</th><th>Detalle</th><th>Detalle</th><th>Precio (€)</th><th>Copias</th><th></th></tr></thead>
+            <tbody data-rows></tbody>
+          </table>
+        </div>
+        <button type="button" class="btn btn-sm" data-add-row style="margin-top:10px">${icon('plus')} Añadir producto</button>`,
+      foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${icon('print')} Imprimir</button>`,
+      onMount: (dialog) => {
+        const render = () => { dialog.querySelector('[data-rows]').innerHTML = rows.map(rowHtml).join(''); };
+        on(dialog, 'input', '[data-field]', (input) => {
+          rows[Number(input.closest('[data-row]').dataset.row)][input.dataset.field] = input.value;
+        });
+        on(dialog, 'click', '[data-add-row]', () => { rows.push(emptyRow()); render(); });
+        on(dialog, 'click', '[data-remove-row]', (button) => {
+          rows.splice(Number(button.closest('[data-row]').dataset.row), 1);
+          if (!rows.length) rows.push(emptyRow());
+          render();
+        });
+        dialog.querySelector('[data-ok]').onclick = () => {
+          const filled = rows.filter(row => row.name.trim() || row.price.trim());
+          if (!filled.length) return toast('Escribe al menos un producto', 'err');
+          if (filled.some(row => !row.name.trim())) return toast('Falta el nombre de algún producto', 'err');
+          if (filled.some(row => !(parseMoney(row.price) > 0))) return toast('Falta el precio de algún producto', 'err');
+          const items = filled.flatMap(row => Array.from({ length: Math.min(50, Math.max(1, Math.round(Number(row.copies)) || 1)) }, () => ({
+            name: row.name.trim(), details: [row.detail1.trim(), row.detail2.trim()], price: parseMoney(row.price),
+          })));
+          printLabels(items, state.settings.labels);
+        };
+        render();
+      },
+    });
   }
 
   // `device` is null when adding.
@@ -108,7 +228,9 @@ export async function stockView(root) {
       body: `
         <form data-device-form class="settings-grid">
           <label class="field">Marca<input type="text" name="brand" value="${value('brand')}"></label>
-          <label class="field">Modelo<input type="text" name="model" value="${value('model')}" placeholder="ej. Galaxy A16 128 GB"></label>
+          <label class="field">Modelo<input type="text" name="model" value="${value('model')}" placeholder="ej. Galaxy A16"></label>
+          <label class="field">RAM<input type="text" name="ram" value="${value('ram')}" placeholder="4 GB"></label>
+          <label class="field">Almacenamiento<input type="text" name="storage" value="${value('storage')}" placeholder="128 GB"></label>
           <label class="field">IMEI<input type="text" name="imei" value="${value('imei')}" inputmode="numeric"></label>
           <label class="field">Estado
             <select name="condition">
@@ -118,7 +240,7 @@ export async function stockView(root) {
           <label class="field">Coste (€) <span class="hint">lo que te costó a ti</span>
             <input class="money" name="cost" inputmode="decimal" placeholder="0,00" value="${amount('cost')}">
           </label>
-          <label class="field">Precio previsto (€) <span class="hint">opcional</span>
+          <label class="field">Precio de venta (€) <span class="hint">sale en la etiqueta</span>
             <input class="money" name="price" inputmode="decimal" placeholder="0,00" value="${amount('price')}">
           </label>
           <label class="field">Fecha de compra<input type="date" name="purchased_on" value="${value('purchased_on') || today()}"></label>
@@ -132,7 +254,7 @@ export async function stockView(root) {
           const cost = parseMoney(fields.cost.value);
           const price = parseMoney(fields.price.value);
           const body = {
-            brand: fields.brand.value, model: fields.model.value, imei: fields.imei.value,
+            brand: fields.brand.value, model: fields.model.value, ram: fields.ram.value, storage: fields.storage.value, imei: fields.imei.value,
             condition: fields.condition.value, notes: fields.notes.value, purchased_on: fields.purchased_on.value,
             cost: Number.isFinite(cost) ? cost : null,
             price: Number.isFinite(price) ? price : null,
@@ -156,6 +278,8 @@ export async function stockView(root) {
       <tr data-row="${index}">
         <td><input type="text" data-field="brand" value="${esc(row.brand)}" style="width:100px"></td>
         <td><input type="text" data-field="model" value="${esc(row.model)}" style="min-width:200px"></td>
+        <td><input type="text" data-field="ram" value="${esc(row.ram)}" style="width:70px"></td>
+        <td><input type="text" data-field="storage" value="${esc(row.storage)}" style="width:80px"></td>
         <td><input type="text" data-field="imei" value="${esc(row.imei)}" inputmode="numeric" style="width:160px"></td>
         <td><input type="text" data-field="cost" class="num" inputmode="decimal" value="${row.cost == null ? '' : moneyInput(row.cost)}" style="width:90px"></td>
         <td><button type="button" class="btn btn-ghost btn-icon" data-remove-row title="Quitar">${icon('trash')}</button></td>
@@ -195,7 +319,7 @@ export async function stockView(root) {
           find('[data-read-summary]').textContent = `${rows.length} móvil(es) · ${money(total)} en total. Revisa la tabla antes de añadir.`;
           find('[data-note-rows]').innerHTML = `
             <table class="t">
-              <thead><tr><th>Marca</th><th>Modelo</th><th>IMEI</th><th>Coste (€)</th><th></th></tr></thead>
+              <thead><tr><th>Marca</th><th>Modelo</th><th>RAM</th><th>Almac.</th><th>IMEI</th><th>Coste (€)</th><th></th></tr></thead>
               <tbody>${rows.map(rowHtml).join('')}</tbody>
             </table>`;
         }
@@ -217,7 +341,7 @@ export async function stockView(root) {
           const devices = rows.map(row => {
             const cost = parseMoney(row.cost);
             return {
-              brand: row.brand, model: row.model, imei: row.imei,
+              brand: row.brand, model: row.model, ram: row.ram, storage: row.storage, imei: row.imei,
               cost: Number.isFinite(cost) ? cost : null,
               condition: common.condition.value, purchased_on: common.purchased_on.value, notes: common.notes.value,
             };
@@ -309,6 +433,18 @@ export async function stockView(root) {
     load();
   });
   on(root, 'click', '[data-add]', () => openDeviceDialog(null));
+  on(root, 'change', '[data-select]', (box) => {
+    const id = Number(box.dataset.select);
+    if (box.checked) selected.add(id); else selected.delete(id);
+    renderList();
+  });
+  on(root, 'change', '[data-select-all]', (box) => {
+    for (const device of devices) box.checked ? selected.add(device.id) : selected.delete(device.id);
+    renderList();
+  });
+  on(root, 'click', '[data-print-labels]', () => printDeviceLabels(devices.filter(device => selected.has(device.id))));
+  on(root, 'click', '[data-label]', (button) => printDeviceLabels([findDevice(button.dataset.label)]));
+  on(root, 'click', '[data-other-labels]', openOtherLabelsDialog);
   on(root, 'click', '[data-add-delivery-note]', openDeliveryNoteDialog);
   on(root, 'click', '[data-edit]', (button) => openDeviceDialog(findDevice(button.dataset.edit)));
   on(root, 'click', '[data-sell]', (button) => openSellDialog(findDevice(button.dataset.sell)));

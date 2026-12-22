@@ -622,3 +622,27 @@ table.t tr.deleted td { opacity: .55; text-decoration: line-through; }
   .kpi { padding: 10px 12px; }
   .kpi .value, .kpi.hero .value { font-size: 20px; }
 }
+
+/* Shop-window price labels (public/js/labels.js): sizes come in mm from Settings → Etiquetas */
+.price-label { box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; line-height: 1.1; flex: none;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.price-label .lb-body { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; padding: 0 2mm; }
+.price-label .lb-center { align-items: center; text-align: center; }
+.price-label .lb-name { font-size: var(--lb-model); overflow-wrap: anywhere; }
+.price-label .lb-detail { font-size: var(--lb-specs); opacity: .75; }
+.price-label .lb-chip { display: inline-block; margin: 0 .6mm; padding: .4mm 1.5mm; border-radius: 1.2mm; font-size: var(--lb-specs); font-weight: 500; }
+.price-label .lb-round { margin: 0; padding: .5mm 2.2mm; border-radius: 10mm; }
+.price-label .lb-price { font-size: var(--lb-price); font-weight: 800; text-align: center; }
+.price-label .lb-pill { border-radius: 10mm; padding: .6mm 5mm; font-size: var(--lb-price); font-weight: 800; }
+.price-label .lb-stamp { flex: none; border-radius: 50%; outline-offset: .8mm; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; transform: rotate(-10deg); text-align: center; }
+.price-label .lb-stamp span { text-transform: uppercase; letter-spacing: .1em; }
+.price-label .lb-stamp b { font-weight: 800; line-height: 1; }
+.label-sheet { margin: 0 auto; background: #fff; }
+.label-row { display: flex; break-inside: avoid; page-break-inside: avoid; }
+.label-sheet.joined .price-label { outline: .2mm dashed #9a9a9a; outline-offset: -.1mm; }
+.label-previews { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.label-preview { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.label-preview .price-label { box-shadow: 0 0 0 1px var(--border); }
+.label-preview.on .price-label { box-shadow: 0 0 0 3px var(--primary, #283593); }
+.label-preview button { padding: 0; border: 0; background: none; cursor: pointer; }

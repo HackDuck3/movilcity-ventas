@@ -215,6 +215,21 @@ const DEFAULT_SETTINGS = {
     next_number: 1,
     terms: PURCHASE_TERMS,
   },
+  // Price labels for the shop window, printed on A4 and cut out. Sizes are in millimetres.
+  labels: {
+    template: 'band',
+    font: 'round',
+    color_accent: '#1f5fbf',
+    color_background: '#ffffff',
+    color_text: '#14213d',
+    model_mm: 5.5,
+    specs_mm: 3.4,
+    price_mm: 9,
+    width_mm: 58,
+    height_mm: 40,
+    radius_mm: 3,
+    joined: true,
+  },
   modules: {
     invoices: true,
     repairs: true,
