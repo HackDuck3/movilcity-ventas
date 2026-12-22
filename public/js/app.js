@@ -36,7 +36,9 @@ const ROUTES = [
   { segment: 'ajustes', view: settingsView, access: 'admin', icon: 'settings', label: 'Ajustes', group: 'Gestión' },
 ];
 // The phone bar only fits four links, taken in this order of preference; the rest go in the "Más" sheet.
+// The owner mostly checks the day from the phone, so the panel comes second for admins.
 const MOBILE_BAR_PREFERENCE = ['caja', 'reparaciones', 'tickets', 'buscar', 'stock', 'facturas'];
+const ADMIN_MOBILE_BAR_PREFERENCE = ['caja', 'panel', 'reparaciones', 'buscar', 'tickets', 'stock'];
 
 function canAccess(access) {
   const { modules } = state.settings;
@@ -95,7 +97,7 @@ function renderAuthScreen(status) {
 }
 
 // ---- Layout
-const navLink = (route) => `<a href="#/${route.segment}" data-nav="${route.segment}">${icon(route.icon)}${route.label}</a>`;
+const navLink = (route) => `<a href="#/${route.segment}" data-nav="${route.segment}" title="${route.label}">${icon(route.icon)}<span>${route.label}</span></a>`;
 
 // The sidebar menu: each group title followed by the links this user can open.
 function groupedNavHtml(routes) {
@@ -107,9 +109,9 @@ function groupedNavHtml(routes) {
 }
 
 function renderLayout() {
-  const { shop, appearance } = state.settings;
+  const { shop } = state.settings;
   const links = ROUTES.filter(route => canAccess(route.access));
-  const mobileBar = MOBILE_BAR_PREFERENCE
+  const mobileBar = (isAdmin() ? ADMIN_MOBILE_BAR_PREFERENCE : MOBILE_BAR_PREFERENCE)
     .map(segment => links.find(route => route.segment === segment))
     .filter(Boolean)
     .slice(0, MOBILE_BAR_LINKS);
@@ -127,7 +129,7 @@ function renderLayout() {
           <b>${esc(state.user.name)}</b><span class="role-badge">${isAdmin() ? 'Administrador' : 'Trabajador'}</span>
           <div class="row" style="margin-top:10px;gap:4px">
             <button class="btn btn-ghost btn-sm" data-change-password title="Cambiar contraseña">${icon('key')}</button>
-            <button class="btn btn-ghost btn-sm" data-theme-toggle title="Modo claro/oscuro">${icon(appearance.dark ? 'sun' : 'moon')}</button>
+            <button class="btn btn-ghost btn-sm" data-theme-toggle title="Modo claro/oscuro">${icon(isDark() ? 'sun' : 'moon')}</button>
             <span class="spacer"></span>
             <button class="btn btn-ghost btn-sm" data-logout>${icon('logout')} Salir</button>
           </div>
@@ -136,10 +138,11 @@ function renderLayout() {
       <main class="main" id="view"></main>
       <nav class="mobile-bar">
         ${mobileBar.map(navLink).join('')}
-        <a href="#" data-more>${icon('list')}Más</a>
+        <a href="#" data-more>${icon('list')}<span>Más</span></a>
       </nav>
       <div class="mobile-sheet hidden" data-sheet><div class="sheet-card">
         ${mobileSheet.map(navLink).join('')}
+        <a href="#" data-theme-toggle>${themeToggleText()}</a>
         <a href="#" data-change-password>${icon('key')}Cambiar contraseña</a>
         <a href="#" data-logout>${icon('logout')}Salir (${esc(state.user.name)})</a>
       </div></div>
@@ -162,11 +165,18 @@ async function logout() {
 }
 
 // Per-device preference; the default theme is chosen in Settings.
-function toggleTheme(button) {
-  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+const themeToggleText = () => `${icon(isDark() ? 'sun' : 'moon')}Modo ${isDark() ? 'claro' : 'oscuro'}`;
+
+// The sidebar has an icon button and the phone sheet a link with text; both are updated.
+function toggleTheme(_, event) {
+  event?.preventDefault();
+  const theme = isDark() ? 'light' : 'dark';
   document.documentElement.dataset.theme = theme;
   try { localStorage.setItem('theme', theme); } catch { /* storage unavailable */ }
-  button.innerHTML = icon(theme === 'dark' ? 'sun' : 'moon');
+  for (const toggle of document.querySelectorAll('[data-theme-toggle]')) {
+    toggle.innerHTML = toggle.tagName === 'A' ? themeToggleText() : icon(isDark() ? 'sun' : 'moon');
+  }
 }
 
 function applySavedTheme() {

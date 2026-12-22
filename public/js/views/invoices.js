@@ -67,16 +67,16 @@ function invoicesTable(invoices, kind) {
   const showCustomer = kind === 'factura';
   const row = (invoice) => `
     <tr class="clickable ${invoice.voided ? 'deleted' : ''}" data-id="${invoice.id}">
-      <td><b>${esc(invoice.number)}</b></td>
+      <td style="white-space:nowrap"><b>${esc(invoice.number)}</b></td>
       <td class="num">${fmtDate(invoice.date)}</td>
       ${showCustomer ? `<td>${esc(invoice.customer_name || '—')}</td>` : ''}
-      <td class="desc">${esc(invoice.items.map(item => item.description).join(', '))}</td>
-      <td class="r num"><b>${money(invoice.total)}</b></td>
-      <td class="muted">${esc(invoice.user_name || '')}</td>
+      <td class="desc m-main">${esc(invoice.items.map(item => item.description).join(', '))}</td>
+      <td class="r num m-amount"><b>${money(invoice.total)}</b></td>
+      <td class="muted m-hide">${esc(invoice.user_name || '')}</td>
       <td class="muted" style="text-decoration:none">${statusText(invoice)}</td>
     </tr>`;
   return `
-    <table class="t">
+    <table class="t cards">
       <thead><tr>
         <th>N.º</th><th>Fecha</th>${showCustomer ? '<th>Cliente</th>' : ''}<th>Concepto</th>
         <th class="r">Total</th><th>Emitido por</th><th>Estado</th>

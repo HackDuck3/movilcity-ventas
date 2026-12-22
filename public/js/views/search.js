@@ -50,14 +50,14 @@ function sectionHtml(section, results) {
     <tr class="clickable" data-url="${esc(section.url(result))}">
       <td style="white-space:nowrap"><b>${esc(section.label(result))}</b></td>
       <td class="num muted">${result.date ? fmtDate(result.date) : ''}</td>
-      <td>${esc(result.title || '—')}${result.customer ? `<div class="desc">${esc(result.customer)}</div>` : ''}</td>
+      <td class="m-main">${esc(result.title || '—')}${result.customer ? `<div class="desc">${esc(result.customer)}</div>` : ''}</td>
       <td class="muted">${esc(section.note(result))}</td>
-      <td class="r num">${result.amount == null ? '' : money(result.amount)}</td>
+      <td class="r num m-amount">${result.amount == null ? '' : money(result.amount)}</td>
     </tr>`;
   return `
     <div class="card" style="margin-bottom:14px">
       <div class="card-head"><h3>${icon(section.icon)} ${section.title}</h3><span class="count">(${results.length})</span></div>
-      <div class="table-wrap"><table class="t"><tbody>${results.map(row).join('')}</tbody></table></div>
+      <div class="table-wrap"><table class="t cards"><tbody>${results.map(row).join('')}</tbody></table></div>
     </div>`;
 }
 

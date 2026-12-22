@@ -256,13 +256,13 @@ function workersTable(workers) {
   if (!workers.length) return '<div class="empty">Sin ventas</div>';
   const rows = workers.map(worker => `
     <tr>
-      <td>${esc(worker.name)}</td>
-      <td class="r num">${worker.n}</td>
-      <td class="r num">${money(worker.amount)}</td>
-      <td class="r num">${money(worker.profit)}</td>
+      <td class="m-main">${esc(worker.name)}</td>
+      <td class="r num" data-m="Ventas">${worker.n}</td>
+      <td class="r num m-amount">${money(worker.amount)}</td>
+      <td class="r num" data-m="Beneficio">${money(worker.profit)}</td>
     </tr>`).join('');
   return `
-    <table class="t">
+    <table class="t cards">
       <thead><tr><th>Trabajador</th><th class="r">Ventas</th><th class="r">Importe</th><th class="r">Beneficio</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>`;
@@ -276,27 +276,27 @@ function daysTable(stats) {
     const balance = day.sales - day.expenses;
     return `
       <tr class="clickable" data-day="${day.date}">
-        <td>${fromIso(day.date).toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: '2-digit' })}</td>
-        <td class="r num">${day.n}</td>
-        <td class="r num">${money(day.sales)}</td>
-        <td class="r num">${money(day.profit)}</td>
-        <td class="r num">${money(day.expenses)}</td>
-        <td class="r num ${balance < 0 ? 'neg' : ''}"><b>${money(balance)}</b></td>
+        <td class="m-main" style="text-transform:capitalize">${fromIso(day.date).toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: '2-digit' })}</td>
+        <td class="r num" data-m="Nº">${day.n}</td>
+        <td class="r num" data-m="Ventas">${money(day.sales)}</td>
+        <td class="r num" data-m="Beneficio">${money(day.profit)}</td>
+        <td class="r num" data-m="Gastos">${money(day.expenses)}</td>
+        <td class="r num m-amount ${balance < 0 ? 'neg' : ''}" data-m="Balance"><b>${money(balance)}</b></td>
       </tr>`;
   }).join('');
   return `
-    <table class="t">
+    <table class="t cards">
       <thead><tr>
         <th>Día</th><th class="r">Nº</th><th class="r">Ventas</th><th class="r">Beneficio</th><th class="r">Gastos</th><th class="r">Balance</th>
       </tr></thead>
       <tbody>${rows}</tbody>
       <tfoot><tr>
-        <td>Total</td>
-        <td class="r num">${totals.sales_count}</td>
-        <td class="r num">${money(totals.sales)}</td>
-        <td class="r num">${money(totals.profit)}</td>
-        <td class="r num">${money(totals.expenses)}</td>
-        <td class="r num">${money(totals.cash)}</td>
+        <td class="m-main">Total</td>
+        <td class="r num" data-m="Nº">${totals.sales_count}</td>
+        <td class="r num" data-m="Ventas">${money(totals.sales)}</td>
+        <td class="r num" data-m="Beneficio">${money(totals.profit)}</td>
+        <td class="r num" data-m="Gastos">${money(totals.expenses)}</td>
+        <td class="r num m-amount" data-m="Balance">${money(totals.cash)}</td>
       </tr></tfoot>
     </table>`;
 }
@@ -309,14 +309,14 @@ async function renderYear(body, params) {
   const { totals, months } = stats;
 
   const amountCells = (row) => `
-    <td class="r num">${row.sales_count}</td>
-    <td class="r num">${money(row.sales)}</td>
-    <td class="r num">${money(row.profit)}</td>
-    <td class="r num">${money(row.expenses_stock)}</td>
-    <td class="r num">${money(row.expenses_operating)}</td>
-    <td class="r num">${money(row.expenses_personal)}</td>
-    <td class="r num ${row.net < 0 ? 'neg' : ''}"><b>${money(row.net)}</b></td>
-    <td class="r num ${row.cash < 0 ? 'neg' : ''}">${money(row.cash)}</td>`;
+    <td class="r num" data-m="Nº">${row.sales_count}</td>
+    <td class="r num" data-m="Ventas">${money(row.sales)}</td>
+    <td class="r num" data-m="Beneficio">${money(row.profit)}</td>
+    <td class="r num" data-m="Mercancía">${money(row.expenses_stock)}</td>
+    <td class="r num" data-m="Operativos">${money(row.expenses_operating)}</td>
+    <td class="r num" data-m="Personales">${money(row.expenses_personal)}</td>
+    <td class="r num m-amount ${row.net < 0 ? 'neg' : ''}" data-m="Neto"><b>${money(row.net)}</b></td>
+    <td class="r num ${row.cash < 0 ? 'neg' : ''}" data-m="Caja">${money(row.cash)}</td>`;
 
   body.innerHTML = `
     <div class="filters">
@@ -334,7 +334,7 @@ async function renderYear(body, params) {
     </div>
     ${chartCard('Mes a mes')}
     <div class="card"><div class="table-wrap">
-      <table class="t">
+      <table class="t cards">
         <thead><tr>
           <th>Mes</th><th class="r">Nº ventas</th><th class="r">Ventas</th><th class="r">Beneficio</th>
           <th class="r">Gastos mercancía</th><th class="r">Gastos operativos</th><th class="r">Gastos personales</th><th class="r">Beneficio neto</th><th class="r">Flujo de caja</th>
@@ -342,10 +342,10 @@ async function renderYear(body, params) {
         <tbody>
           ${months.map(month => `
             <tr class="clickable" data-month="${month.month}">
-              <td style="text-transform:capitalize">${fmtMonth(month.month)}</td>${amountCells(month)}
+              <td class="m-main" style="text-transform:capitalize">${fmtMonth(month.month)}</td>${amountCells(month)}
             </tr>`).join('')}
         </tbody>
-        <tfoot><tr><td>Total</td>${amountCells(totals)}</tr></tfoot>
+        <tfoot><tr><td class="m-main">Total</td>${amountCells(totals)}</tr></tfoot>
       </table>
     </div></div>`;
 

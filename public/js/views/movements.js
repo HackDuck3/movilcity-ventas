@@ -33,15 +33,15 @@ function movementRow(movement) {
     <tr class="${movement.deleted_at ? 'deleted' : ''}">
       <td class="num">${fmtDate(movement.date)} <span class="faint">${fmtTime(movement.created_at)}</span></td>
       <td>${typeCell(movement)}</td>
-      <td>
+      <td class="m-main">
         ${chip(movement.category, movement.color)}
         ${movement.description ? `<div class="desc" title="${esc(movement.description)}">${esc(movement.description)}</div>` : ''}
       </td>
-      <td class="r num"><b>${money(movement.amount)}</b></td>
-      <td class="r num">${movement.type === 'sale' ? money(movement.profit) : ''}</td>
+      <td class="r num m-amount"><b>${money(movement.amount)}</b></td>
+      <td class="r num" ${movement.type === 'sale' ? 'data-m="Beneficio"' : ''}>${movement.type === 'sale' ? money(movement.profit) : ''}</td>
       <td class="muted">${esc(movement.payment_method || '')}</td>
       <td class="muted">${esc(movement.user || '')}${deletedNote}</td>
-      <td>${actionsCell(movement)}</td>
+      <td class="m-actions">${actionsCell(movement)}</td>
     </tr>`;
 }
 
@@ -51,7 +51,7 @@ function movementsTable(movements) {
     ? `<div class="empty">Se muestran los ${SERVER_ROW_LIMIT} más recientes. Acota las fechas para ver más.</div>`
     : '';
   return `
-    <table class="t">
+    <table class="t cards">
       <thead><tr>
         <th>Fecha</th><th>Tipo</th><th>Categoría</th><th class="r">Importe</th><th class="r">Beneficio</th>
         <th>Pago</th><th>Usuario</th><th></th>
@@ -93,7 +93,8 @@ export async function movementsView(root, params) {
       <span class="spacer"></span>
       <a class="btn" data-export>${icon('download')} Exportar CSV (Excel)</a>
     </div>
-    <div class="card card-pad" style="margin-bottom:14px">
+    <details class="card card-pad collapsible-filters" style="margin-bottom:14px" data-filters-box>
+      <summary>Filtros</summary>
       <form class="filters" style="margin:0" data-filters>
         <label class="field">Desde<input type="date" name="from" value="${filters.from}"></label>
         <label class="field">Hasta<input type="date" name="to" value="${filters.to}"></label>
@@ -119,10 +120,12 @@ export async function movementsView(root, params) {
           <input type="checkbox" name="deleted" ${filters.deleted ? 'checked' : ''}><span>Ver borrados</span>
         </label>
       </form>
-    </div>
+    </details>
     <div class="kpis" data-summary></div>
     <div class="card"><div class="table-wrap" data-list><div class="empty">Cargando…</div></div></div>`;
 
+  // On a phone the filters start folded so the figures show first.
+  root.querySelector('[data-filters-box]').open = !matchMedia('(max-width: 700px)').matches;
   const form = root.querySelector('[data-filters]');
   form.elements.type.value = filters.type;
   form.elements.category_id.value = filters.category_id;

@@ -53,12 +53,12 @@ function purchasesTable(purchases) {
       <td><b>${esc(purchase.number)}</b></td>
       <td class="num">${fmtDate(purchase.date)}</td>
       <td>${esc(purchase.seller_name)}<div class="desc">${esc(purchase.seller_nif)}</div></td>
-      <td>${esc(deviceName(purchase))}<div class="desc">IMEI ${esc(purchase.imei)}</div></td>
-      <td class="r num"><b>${money(purchase.price)}</b></td>
+      <td class="m-main">${esc(deviceName(purchase))}<div class="desc">IMEI ${esc(purchase.imei)}</div></td>
+      <td class="r num m-amount"><b>${money(purchase.price)}</b></td>
       <td class="muted" style="text-decoration:none">${purchase.voided ? '<span class="neg">Anulada</span>' : purchase.has_id_document ? '' : 'Sin foto del DNI'}</td>
     </tr>`;
   return `
-    <table class="t">
+    <table class="t cards">
       <thead><tr><th>N.º</th><th>Fecha</th><th>Vendedor</th><th>Móvil</th><th class="r">Precio</th><th></th></tr></thead>
       <tbody>${purchases.map(row).join('')}</tbody>
     </table>`;

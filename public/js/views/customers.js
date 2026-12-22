@@ -19,13 +19,13 @@ function customersTable(customers) {
   if (!customers.length) return '<div class="empty">No hay clientes que coincidan</div>';
   const row = (customer) => `
     <tr class="clickable" data-id="${customer.id}">
-      <td><b>${esc(customer.name || '—')}</b></td>
+      <td class="m-main"><b>${esc(customer.name || '—')}</b></td>
       <td class="num">${esc(customer.phone)}</td>
       <td class="num">${esc(customer.nif)}</td>
       <td class="muted">${esc([customer.city, customer.province].filter(Boolean).join(', '))}</td>
     </tr>`;
   return `
-    <table class="t">
+    <table class="t cards">
       <thead><tr><th>Nombre</th><th>Teléfono</th><th>NIF</th><th>Población</th></tr></thead>
       <tbody>${customers.map(row).join('')}</tbody>
     </table>`;
@@ -58,7 +58,7 @@ function historyCard(title, iconName, rows, emptyText) {
   return `
     <div class="card" style="margin-bottom:14px">
       <div class="card-head"><h3>${icon(iconName)} ${title}</h3><span class="count">(${rows.length})</span></div>
-      ${rows.length ? `<div class="table-wrap"><table class="t"><tbody>${rows.join('')}</tbody></table></div>` : `<div class="empty">${emptyText}</div>`}
+      ${rows.length ? `<div class="table-wrap"><table class="t cards"><tbody>${rows.join('')}</tbody></table></div>` : `<div class="empty">${emptyText}</div>`}
     </div>`;
 }
 
@@ -69,8 +69,8 @@ function invoiceRow(invoice) {
     <tr class="clickable ${invoice.voided ? 'deleted' : ''}" data-url="#/${section}/${invoice.id}">
       <td style="white-space:nowrap"><b>${label} ${esc(invoice.number)}</b></td>
       <td class="num muted">${fmtDate(invoice.date)}</td>
-      <td class="desc">${esc(invoice.title)}</td>
-      <td class="r num">${money(invoice.total)}</td>
+      <td class="desc m-main">${esc(invoice.title)}</td>
+      <td class="r num m-amount">${money(invoice.total)}</td>
     </tr>`;
 }
 
@@ -79,8 +79,8 @@ function repairRow(repair) {
     <tr class="clickable ${repair.voided ? 'deleted' : ''}" data-url="#/reparaciones/${repair.id}">
       <td style="white-space:nowrap"><b>Reparación ${esc(repair.number)}</b></td>
       <td class="num muted">${fmtDate(repair.date)}</td>
-      <td class="desc">${esc(repair.title)} · ${repair.voided ? 'Anulada' : REPAIR_STAGES[repair.stage]}</td>
-      <td class="r num">${repair.amount == null ? '' : money(repair.amount)}</td>
+      <td class="desc m-main">${esc(repair.title)} · ${repair.voided ? 'Anulada' : REPAIR_STAGES[repair.stage]}</td>
+      <td class="r num m-amount">${repair.amount == null ? '' : money(repair.amount)}</td>
     </tr>`;
 }
 

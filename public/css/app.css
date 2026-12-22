@@ -646,3 +646,77 @@ table.t tr.deleted td { opacity: .55; text-decoration: line-through; }
 .label-preview .price-label { box-shadow: 0 0 0 1px var(--border); }
 .label-preview.on .price-label { box-shadow: 0 0 0 3px var(--primary, #283593); }
 .label-preview button { padding: 0; border: 0; background: none; cursor: pointer; }
+
+/* Phones: tables marked "cards" turn each row into a card. Cells say what they are:
+   m-main (first line, left), m-amount (first line, right), m-check, m-actions, m-hide;
+   the rest go below in small text, with data-m as their label. */
+@media (max-width: 700px) {
+  table.t.cards, table.t.cards tbody, table.t.cards tfoot { display: block; }
+  table.t.cards thead { display: none; }
+  table.t.cards tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; padding: 11px 14px; border-bottom: 1px solid var(--grid); }
+  table.t.cards tbody tr:last-child { border-bottom: 0; }
+  table.t.cards tr::after { content: ''; order: 2; flex-basis: 100%; height: 0; }
+  table.t.cards td { display: block; padding: 0; border: 0; order: 3; font-size: 12.5px; color: var(--text-2); text-align: left; white-space: normal; }
+  table.t.cards td:empty, table.t.cards td.m-hide { display: none; }
+  table.t.cards td[data-m]::before { content: attr(data-m) " "; color: var(--text-3); }
+  table.t.cards td.m-check { order: 1; align-self: center; }
+  table.t.cards td.m-main { order: 1; flex: 1 1 0; min-width: 0; font-size: 14px; color: var(--text); }
+  table.t.cards td.m-amount { order: 2; margin-left: auto; text-align: right; font-size: 15px; color: var(--text); white-space: nowrap; }
+  table.t.cards td.m-actions { order: 4; flex-basis: 100%; }
+  table.t.cards td.m-actions .row-actions { justify-content: flex-start; margin: 2px 0 0 -8px; }
+  table.t.cards .desc { max-width: 100%; }
+  table.t.cards tbody tr:hover td { background: none; }
+  table.t.cards tfoot tr { border-top: 2px solid var(--border); }
+  table.t.cards tfoot td { font-weight: 700; }
+  .table-wrap:has(> table.t.cards) { overflow-x: visible; }
+}
+
+/* Medium screens (tablets, half-width windows): the sidebar keeps only its icons */
+@media (min-width: 821px) and (max-width: 1100px) {
+  .app { grid-template-columns: 68px 1fr; }
+  .sidebar { padding: 14px 8px; align-items: center; }
+  .brand { padding: 4px 0 14px; }
+  .brand > div, .nav a span, .sidebar .me b, .sidebar .me .role-badge, .sidebar .me .spacer { display: none; }
+  .nav .sep { font-size: 0; padding: 0; margin: 8px 6px; border-top: 1px solid var(--border); }
+  .nav a { justify-content: center; padding: 10px; }
+  .sidebar .me { padding: 10px 0 0; }
+  .sidebar .me .row { flex-direction: column; margin-top: 0 !important; }
+  .sidebar .me [data-logout] { font-size: 0; gap: 0; }
+  .main { padding: 22px 22px 60px; }
+}
+
+/* Folding filters: always open on a computer, a "Filtros" button on a phone */
+.collapsible-filters > summary { display: none; }
+@media (max-width: 700px) {
+  .collapsible-filters { padding: 0; }
+  .collapsible-filters > summary { display: flex; align-items: center; justify-content: space-between; padding: 13px 16px; cursor: pointer; font-weight: 600; list-style: none; }
+  .collapsible-filters > summary::-webkit-details-marker { display: none; }
+  .collapsible-filters > summary::after { content: '▾'; color: var(--text-3); }
+  .collapsible-filters[open] > summary::after { content: '▴'; }
+  .collapsible-filters > form { padding: 0 16px 16px; }
+}
+
+/* Phones */
+@media (max-width: 700px) {
+  .page-head { gap: 8px; }
+  .page-head > div:first-child { flex-basis: 100%; }
+  .page-head > .spacer { display: none; }
+  .page-head > .btn { flex: 1 1 auto; }
+  .seg { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  .seg button { white-space: nowrap; flex: none; }
+  .tabs { scrollbar-width: none; }
+  .tabs a { padding: 10px 12px; }
+
+  .modal-back { padding: 0; place-items: end stretch; }
+  .modal, .modal.wide { width: 100%; max-height: 94dvh; border-radius: 16px 16px 0 0; display: flex; flex-direction: column; overflow: hidden; }
+  .modal-body { overflow-y: auto; min-height: 0; padding: 16px; }
+  .modal-head { padding: 14px 16px; }
+  .modal-foot { flex-wrap: wrap; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .modal-foot .btn { flex: 1 1 auto; }
+
+  .sheet-card { max-height: 85dvh; overflow-y: auto; }
+
+  .hbar { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+  .hbar .track { grid-column: 1 / -1; grid-row: 2; height: 8px; }
+  table.t.cards td.m-amount[data-m]::before { font-size: 11px; font-weight: 500; }
+}

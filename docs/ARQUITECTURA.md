@@ -196,6 +196,12 @@ Tres ayudas de `core.js` aparecen en todas partes:
 | `tryApi(ruta, opciones)` | Llamar a la API mostrando el error como aviso; devuelve `undefined` si falla |
 | `esc(texto)` | Escapar cualquier dato antes de meterlo en HTML. **Obligatorio** con todo lo que escribe un usuario |
 
+### Tamaños de pantalla
+
+- **Ordenador** (más de 1100 px): menú lateral completo. **Pantalla mediana** (821–1100 px): el menú lateral se queda en iconos. **Móvil** (820 px o menos): barra de abajo con cuatro accesos y «Más»; para los administradores son Caja, Panel, Reparaciones y Buscar (`ADMIN_MOBILE_BAR_PREFERENCE` en `app.js`).
+- Las tablas con la clase `cards` se convierten en fichas en el móvil (700 px o menos). Cada celda dice qué es: `m-main` (primera línea, a la izquierda), `m-amount` (primera línea, a la derecha), `m-check`, `m-actions` y `m-hide` (no se ve en el móvil). El resto va debajo en pequeño, con `data-m` como rótulo (`data-m="Beneficio"`). Para una tabla nueva basta con la clase y esas marcas; en el ordenador no cambia nada.
+- En el móvil las ventanas salen desde abajo, con los botones siempre a la vista, y los filtros de Movimientos se pliegan (`details.collapsible-filters`).
+
 ## Dónde tocar para…
 
 | Quiero… | Archivo |
@@ -204,6 +210,7 @@ Tres ayudas de `core.js` aparecen en todas partes:
 | Cambiar el resguardo de reparación | Textos: *Ajustes → Reparaciones*. Diseño: `public/js/repair-receipt.js` y la sección *repairs* de `app.css` |
 | Añadir un ajuste | `DEFAULT_SETTINGS` en `src/defaults.js` y una sección de `SCHEMAS` en `public/js/views/settings.js` (el formulario se genera solo) |
 | Añadir una pestaña de Ajustes | `TAB_GROUPS` en `public/js/views/settings.js`, más su entrada en `SCHEMAS` o en `CUSTOM_TABS` |
+| Que una tabla se vea bien en el móvil | Clase `cards` y las marcas `m-…` de sus celdas (ver *Tamaños de pantalla*) |
 | Añadir una pantalla | Crear `public/js/views/mi-vista.js` y registrarla en `ROUTES` de `public/js/app.js`, indicando su grupo del menú |
 | Añadir una ruta a la API | El archivo correspondiente de `src/routes/` (o uno nuevo, añadiéndolo en `src/api.js`) |
 | Añadir una columna a una tabla | El `CREATE TABLE` y la función `migrate()` de `src/db.js` (la migración actualiza las bases de datos ya existentes) |

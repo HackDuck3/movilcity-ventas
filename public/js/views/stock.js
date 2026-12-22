@@ -44,19 +44,19 @@ function devicesTable(devices, showSold, selected) {
     </div>`);
   const row = (device) => `
     <tr>
-      ${showSold ? '' : `<td><input type="checkbox" data-select="${device.id}" ${selected.has(device.id) ? 'checked' : ''} aria-label="Elegir para etiquetas"></td>`}
-      <td><b>${esc(deviceName(device))}</b>
+      ${showSold ? '' : `<td class="m-check"><input type="checkbox" data-select="${device.id}" ${selected.has(device.id) ? 'checked' : ''} aria-label="Elegir para etiquetas"></td>`}
+      <td class="m-main"><b>${esc(deviceName(device))}</b>
         ${deviceMemory(device).length ? `<div class="desc">${esc(deviceMemory(device).join(' · '))}</div>` : ''}
         ${device.notes ? `<div class="desc">${esc(device.notes)}</div>` : ''}</td>
       <td class="muted">${esc(device.imei || '—')}</td>
       <td>${CONDITIONS[device.condition]}</td>
-      ${showCost ? `<td class="r num">${money(device.cost)}</td>` : ''}
-      <td class="r num">${device.price == null ? '—' : money(device.price)}</td>
+      ${showCost ? `<td class="r num" data-m="Coste">${money(device.cost)}</td>` : ''}
+      <td class="r num m-amount">${device.price == null ? '—' : money(device.price)}</td>
       <td class="num muted">${fmtDate(showSold ? device.sold_on : device.purchased_on)}</td>
-      <td>${actions(device)}</td>
+      <td class="m-actions">${actions(device)}</td>
     </tr>`;
   return `
-    <table class="t">
+    <table class="t cards">
       <thead><tr>
         ${showSold ? '' : `<th><input type="checkbox" data-select-all ${devices.every(device => selected.has(device.id)) ? 'checked' : ''} aria-label="Elegir todos"></th>`}
         <th>Móvil</th><th>IMEI</th><th>Estado</th>${showCost ? '<th class="r">Coste</th>' : ''}

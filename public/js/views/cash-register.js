@@ -66,15 +66,15 @@ function movementsTable(movements, isSale) {
   const row = (movement) => `
     <tr>
       <td class="faint num">${fmtTime(movement.created_at)}</td>
-      <td>
+      <td class="m-main">
         ${chip(movement.category, movement.color)}
         ${movement.description ? `<div class="desc" title="${esc(movement.description)}">${esc(movement.description)}</div>` : ''}
       </td>
-      <td class="r num"><b>${money(movement.amount)}</b></td>
-      ${showProfit ? `<td class="r num">${money(movement.profit)}</td>` : ''}
+      <td class="r num m-amount"><b>${money(movement.amount)}</b></td>
+      ${showProfit ? `<td class="r num" data-m="Beneficio">${money(movement.profit)}</td>` : ''}
       <td class="muted">${esc(movement.payment_method || '')}</td>
       ${isAdmin() ? `<td class="muted">${esc(movement.user || '')}</td>` : ''}
-      <td><div class="row-actions">
+      <td class="m-actions"><div class="row-actions">
         ${showDocuments ? documentButtons(movement) : ''}
         ${movement.can_edit ? `
           <button class="btn btn-ghost btn-icon" data-edit="${movement.id}" title="Editar">${icon('edit')}</button>
@@ -83,7 +83,7 @@ function movementsTable(movements, isSale) {
     </tr>`;
 
   return `
-    <table class="t">
+    <table class="t cards">
       <thead><tr>
         <th>Hora</th>
         <th>${isSale ? 'Producto' : 'Motivo'}</th>

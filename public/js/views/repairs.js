@@ -61,15 +61,15 @@ function repairsTable(repairs) {
   if (!repairs.length) return '<div class="empty">No hay reparaciones con este filtro</div>';
   const row = (repair) => `
     <tr class="clickable ${repair.voided ? 'deleted' : ''}" data-id="${repair.id}">
-      <td><b>${esc(repair.number)}</b></td>
+      <td style="white-space:nowrap"><b>${esc(repair.number)}</b></td>
       <td class="num">${fmtDate(repair.date)}${repair.due_on ? `<div class="desc">entrega ${fmtDate(repair.due_on)}</div>` : ''}</td>
       <td>${esc(repair.customer_name || '—')}<div class="desc">${esc(repair.customer_phone)}</div></td>
-      <td>${repair.device_type === 'laptop' ? '<span class="faint">Portátil · </span>' : ''}${esc(deviceName(repair))}<div class="desc">${esc(workSummary(repair))}</div></td>
-      <td class="r num"><b>${repair.amount == null ? '—' : money(repair.amount)}</b></td>
+      <td class="m-main">${repair.device_type === 'laptop' ? '<span class="faint">Portátil · </span>' : ''}${esc(deviceName(repair))}<div class="desc">${esc(workSummary(repair))}</div></td>
+      <td class="r num m-amount"><b>${repair.amount == null ? '—' : money(repair.amount)}</b></td>
       <td style="text-decoration:none">${statusBadge(repair)}</td>
     </tr>`;
   return `
-    <table class="t">
+    <table class="t cards">
       <thead><tr><th>N.º</th><th>Fecha</th><th>Cliente</th><th>Terminal y reparación</th><th class="r">Importe</th><th>Estado</th></tr></thead>
       <tbody>${repairs.map(row).join('')}</tbody>
     </table>`;
