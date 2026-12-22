@@ -94,7 +94,11 @@ route('PUT', '/api/admin/stock/:id', 'admin', ({ params, body }) => {
 route('DELETE', '/api/admin/stock/:id', 'admin', ({ params }) => {
   const device = findDevice(params.id);
   if (device.sold_on) fail(400, 'Un móvil vendido no se puede borrar: forma parte del historial');
-  run('DELETE FROM devices WHERE id = ?', device.id);
+  // A second-hand purchase keeps its contract: it only stops pointing at the phone.
+  tx(() => {
+    run('UPDATE purchases SET device_id = NULL WHERE device_id = ?', device.id);
+    run('DELETE FROM devices WHERE id = ?', device.id);
+  });
   return { ok: true };
 });
 

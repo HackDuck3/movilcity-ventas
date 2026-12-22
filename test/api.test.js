@@ -330,6 +330,17 @@ test('buying a used phone adds it to stock, records the expense and keeps the id
   assert.equal((await admin('GET', '/api/search?q=Seller')).data.purchases.length, 1);
 });
 
+test('a phone bought second-hand can be taken out of stock and its contract stays', async () => {
+  const seller = { seller_name: 'Other Seller', seller_nif: '00000001R', seller_address: 'Street 2', model: 'Mistake', imei: '358000000000099', price: 10 };
+  const purchase = await admin('POST', '/api/purchases', { ...seller, add_to_stock: true, payment_method: 'Efectivo' });
+  const device = (await admin('GET', '/api/stock?q=358000000000099')).data[0];
+  const removed = await admin('DELETE', `/api/admin/stock/${device.id}`);
+  assert.equal(removed.status, 200, JSON.stringify(removed.data));
+  assert.equal((await admin('GET', '/api/stock?q=358000000000099')).data.length, 0);
+  const contract = (await admin('GET', `/api/purchases/${purchase.data.id}`)).data;
+  assert.deepEqual([contract.number, contract.imei, contract.device_id], [purchase.data.number, '358000000000099', null]);
+});
+
 test('notices start with two templates and admins can write more', async () => {
   const starting = (await admin('GET', '/api/notices')).data;
   assert.equal(starting.length, 2);
