@@ -101,15 +101,19 @@ route('GET', '/api/admin/quarter', 'admin', ({ query }) => {
 });
 
 const DOCUMENT_KINDS = { ticket: 'factura simplificada', factura: 'factura' };
+const documentsCsv = (documents) => toCsv(
+  ['fecha', 'numero', 'tipo', 'rectifica_a', 'cliente', 'nif', 'base', 'iva', 'total', 'nota'],
+  documents.map(document => [
+    document.date, document.number, `${DOCUMENT_KINDS[document.kind]}${document.is_refund ? ' rectificativa' : ''}`,
+    document.rectifies_number, document.customer_name, document.customer_nif,
+    csvNumber(euros(document.base)), csvNumber(euros(document.vat)), csvNumber(euros(document.total)),
+    document.already_declared ? 'sustituye a un ticket de un trimestre anterior: no suma' : '',
+  ]));
+
 const CSV_PARTS = {
-  documentos: (range) => toCsv(
-    ['fecha', 'numero', 'tipo', 'rectifica_a', 'cliente', 'nif', 'base', 'iva', 'total', 'nota'],
-    documentsIn(range).map(document => [
-      document.date, document.number, `${DOCUMENT_KINDS[document.kind]}${document.is_refund ? ' rectificativa' : ''}`,
-      document.rectifies_number, document.customer_name, document.customer_nif,
-      csvNumber(euros(document.base)), csvNumber(euros(document.vat)), csvNumber(euros(document.total)),
-      document.already_declared ? 'sustituye a un ticket de un trimestre anterior: no suma' : '',
-    ])),
+  documentos: (range) => documentsCsv(documentsIn(range)),
+  // Full invoices only, for accountants who do not want the simplified ones (tickets).
+  facturas: (range) => documentsCsv(documentsIn(range).filter(document => document.kind === 'factura')),
   gastos: (range) => toCsv(
     ['fecha', 'motivo', 'tipo', 'descripcion', 'importe'],
     expensesIn(range).map(expense => [

@@ -1,6 +1,6 @@
 // Quarterly summary for the accountant: documents issued with base and VAT, expenses and second-hand purchases.
 import { state, esc, icon, money, fmtDate, today, on, tryApi } from '../core.js';
-import { printDocument } from '../invoice.js';
+import { printDocument, invoiceA4 } from '../invoice.js';
 
 const KIND_LABELS = { ticket: 'Factura simplificada', factura: 'Factura' };
 const quarterUrl = (year, quarter) => `#/panel?tab=trimestre&anio=${year}&t=${quarter}`;
@@ -83,6 +83,14 @@ function printableReport(summary) {
     </div>`;
 }
 
+// Every full invoice of the quarter, rectifying ones included, one per page, as the customer received it.
+async function printQuarterInvoices(summary) {
+  const invoices = await tryApi(`/invoices?kind=factura&from=${summary.from}&to=${summary.to}`);
+  if (!invoices?.length) return;
+  printDocument(invoices.map(invoice => invoiceA4(invoice, state.settings)).join(''),
+    { filename: `Facturas-${summary.year}-T${summary.quarter}` });
+}
+
 export async function renderQuarter(body, params) {
   const year = Number(params.get('anio')) || Number(today().slice(0, 4));
   const quarter = Number(params.get('t')) || currentQuarter();
@@ -118,7 +126,13 @@ export async function renderQuarter(body, params) {
     <div class="card" style="margin-bottom:14px"><div class="table-wrap">${issuedTable(summary)}</div></div>
     <div class="card" style="margin-bottom:14px"><div class="table-wrap">${expensesTable(summary)}</div></div>
     <div class="card card-pad" style="margin-bottom:14px">
-      <h3 style="margin-top:0">Listados para la gestoría</h3>
+      <h3 style="margin-top:0">Para la gestoría</h3>
+      <div class="muted" style="font-weight:600;margin-bottom:8px">Solo facturas, sin las simplificadas (${summary.issued.invoices.count})</div>
+      <div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:16px">
+        <button class="btn" data-print-invoices ${summary.issued.invoices.count ? '' : 'disabled'}>${icon('print')} Todas las facturas en un PDF</button>
+        <a class="btn" href="${csvUrl('facturas')}">${icon('download')} Listado de facturas (CSV)</a>
+      </div>
+      <div class="muted" style="font-weight:600;margin-bottom:8px">Todo el trimestre</div>
       <div class="row" style="gap:10px;flex-wrap:wrap">
         <a class="btn" href="${csvUrl('documentos')}">${icon('download')} Documentos emitidos (CSV)</a>
         <a class="btn" href="${csvUrl('gastos')}">${icon('download')} Gastos (CSV)</a>
@@ -131,4 +145,5 @@ export async function renderQuarter(body, params) {
     </div>`;
 
   on(body, 'click', '[data-print]', () => printDocument(printableReport(summary), { filename: `Resumen-${summary.year}-T${summary.quarter}` }));
+  on(body, 'click', '[data-print-invoices]', () => printQuarterInvoices(summary));
 }

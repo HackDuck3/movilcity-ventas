@@ -476,6 +476,23 @@ test('the quarterly summary splits what was issued into base and VAT', async () 
   assert.match(csv, /^﻿fecha;numero;tipo/);
 });
 
+test('the accountant can get the full invoices of a quarter without the simplified ones', async () => {
+  const { from, to } = (await admin('GET', '/api/admin/quarter')).data;
+  const csv = (await admin('GET', '/api/admin/quarter/facturas.csv')).data.toString('utf8');
+  const kinds = csv.trim().split('\r\n').slice(1).map(line => line.split(';')[2]);
+  assert.ok(kinds.length >= 1);
+  assert.ok(kinds.every(kind => kind.startsWith('factura') && !kind.includes('simplificada')));
+
+  const voided = await admin('POST', '/api/invoices', {
+    kind: 'factura', customer_name: 'Voided', customer_nif: 'X', customer_address: 'Street 1', items: [{ description: 'Gone', price: 5 }],
+  });
+  await admin('POST', `/api/invoices/${voided.data.id}/void`);
+  const { data: invoices } = await admin('GET', `/api/invoices?kind=factura&from=${from}&to=${to}`);
+  assert.equal(invoices.length, kinds.length);
+  assert.ok(invoices.every(invoice => invoice.kind === 'factura' && !invoice.voided && invoice.items.length));
+  assert.ok(!invoices.some(invoice => invoice.id === voided.data.id));
+});
+
 test('the full copy is encrypted, can be fetched with a token and opens with its password', async () => {
   assert.equal((await admin('GET', '/api/admin/backup/full')).status, 400);
   assert.equal((await admin('PUT', '/api/admin/backup/settings', { passphrase: 'short' })).status, 400);

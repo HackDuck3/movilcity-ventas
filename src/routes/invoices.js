@@ -47,7 +47,14 @@ route('GET', '/api/invoices', 'user', ({ user, query }) => {
     conditions.push('(i.number LIKE ? OR i.customer_name LIKE ? OR i.items LIKE ?)');
     values.push(`%${query.q}%`, `%${query.q}%`, `%${query.q}%`);
   }
-  return all(`${INVOICE_SELECT} WHERE ${conditions.join(' AND ')} GROUP BY i.id ORDER BY i.id DESC LIMIT 300`, ...values)
+  // A date range asks for a whole period (the accountant's copies), oldest first and without voided ones.
+  const period = isDate(query.from) && isDate(query.to);
+  if (period) {
+    conditions.push('i.date BETWEEN ? AND ?', 'i.voided = 0');
+    values.push(query.from, query.to);
+  }
+  const order = period ? 'i.date, i.id LIMIT 2000' : 'i.id DESC LIMIT 300';
+  return all(`${INVOICE_SELECT} WHERE ${conditions.join(' AND ')} GROUP BY i.id ORDER BY ${order}`, ...values)
     .map(toResponse);
 });
 

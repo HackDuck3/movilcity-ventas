@@ -35,7 +35,7 @@ src/
     search.js             Buscador general
     stats.js              Cifras del panel del dueño
     panel.js              Cifras del día y del negocio para el panel de casa, de solo lectura y con clave
-    quarter.js            Resumen trimestral para la gestoría y sus CSV
+    quarter.js            Resumen trimestral para la gestoría y sus CSV (todo, o solo facturas)
     settings.js           Guardar ajustes (con validación)
     users.js              Usuarios
     data.js               Exportar/importar CSV, descargar la base de datos y empezar de cero
