@@ -4,22 +4,14 @@
 const { all } = require('../db');
 const { getSetting } = require('../settings');
 const { route } = require('../http');
-const { euros, str } = require('../utils');
+const { euros, str, searchFilter } = require('../utils');
 const { oldestDateVisibleTo } = require('./invoices');
 
 const RESULTS_PER_SECTION = 15;
 const MIN_QUERY_LENGTH = 2;
 
-// Builds "(a LIKE ? OR b LIKE ?)" and its values for a list of columns.
-function matchAny(columns, query) {
-  return {
-    condition: `(${columns.map(column => `${column} LIKE ?`).join(' OR ')})`,
-    values: columns.map(() => `%${query}%`),
-  };
-}
-
 function searchInvoices(query, user) {
-  const match = matchAny(['number', 'customer_name', 'customer_nif', 'customer_phone', 'items'], query);
+  const match = searchFilter(query, { words: ['customer_name', 'items'], whole: ['number', 'customer_nif', 'customer_phone'] });
   return all(`SELECT id, kind, number, date, customer_name, items, total, voided FROM invoices
               WHERE ${match.condition} AND date >= ? ORDER BY id DESC LIMIT ?`,
     ...match.values, oldestDateVisibleTo(user), RESULTS_PER_SECTION)
@@ -31,7 +23,7 @@ function searchInvoices(query, user) {
 }
 
 function searchRepairs(query) {
-  const match = matchAny(['number', 'customer_name', 'customer_phone', 'customer_nif', 'brand', 'model', 'imei'], query);
+  const match = searchFilter(query, { words: ['brand', 'model', 'customer_name'], whole: ['number', 'customer_phone', 'customer_nif', 'imei'] });
   return all(`SELECT id, number, date, customer_name, customer_phone, brand, model, imei, amount, status, ready_at, voided FROM repairs
               WHERE ${match.condition} ORDER BY id DESC LIMIT ?`, ...match.values, RESULTS_PER_SECTION)
     .map(repair => ({
@@ -45,7 +37,7 @@ function searchRepairs(query) {
 }
 
 function searchStock(query) {
-  const match = matchAny(['brand', 'model', 'imei', 'notes'], query);
+  const match = searchFilter(query, { words: ['brand', 'model', 'ram', 'storage', 'notes'], whole: ['imei'] });
   return all(`SELECT id, brand, model, imei, price, purchased_on, sold_on FROM devices
               WHERE ${match.condition} ORDER BY id DESC LIMIT ?`, ...match.values, RESULTS_PER_SECTION)
     .map(device => ({
@@ -57,7 +49,7 @@ function searchStock(query) {
 }
 
 function searchPurchases(query) {
-  const match = matchAny(['number', 'seller_name', 'seller_nif', 'brand', 'model', 'imei'], query);
+  const match = searchFilter(query, { words: ['brand', 'model', 'seller_name'], whole: ['number', 'seller_nif', 'imei'] });
   return all(`SELECT id, number, date, seller_name, brand, model, imei, price, voided FROM purchases
               WHERE ${match.condition} ORDER BY id DESC LIMIT ?`, ...match.values, RESULTS_PER_SECTION)
     .map(purchase => ({
@@ -68,7 +60,7 @@ function searchPurchases(query) {
 }
 
 function searchCustomers(query) {
-  const match = matchAny(['name', 'nif', 'phone'], query);
+  const match = searchFilter(query, { words: ['name'], whole: ['nif', 'phone'] });
   return all(`SELECT id, name, nif, phone, city FROM customers WHERE ${match.condition} ORDER BY updated_at DESC LIMIT ?`,
     ...match.values, RESULTS_PER_SECTION)
     .map(customer => ({
@@ -78,7 +70,7 @@ function searchCustomers(query) {
 }
 
 function searchMovements(query) {
-  const match = matchAny(['m.description', 'c.name'], query);
+  const match = searchFilter(query, { words: ['m.description', 'c.name'] });
   return all(`SELECT m.id, m.type, m.date, m.description, m.amount, m.invoice_id, c.name AS category
               FROM movements m LEFT JOIN categories c ON c.id = m.category_id
               WHERE ${match.condition} AND m.deleted_at IS NULL ORDER BY m.date DESC, m.id DESC LIMIT ?`,

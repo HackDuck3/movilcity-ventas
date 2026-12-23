@@ -3,7 +3,7 @@
 const { all, get, run, tx } = require('../db');
 const { getSetting, setSetting } = require('../settings');
 const { route, fail } = require('../http');
-const { cents, euros, localDate, addDays, isDate, str, upper } = require('../utils');
+const { cents, euros, localDate, addDays, isDate, str, upper, searchFilter } = require('../utils');
 const { recordSale } = require('./movements');
 const { linkRepair } = require('../customers');
 
@@ -117,9 +117,9 @@ route('GET', '/api/repairs', 'user', ({ user, query }) => {
     values.push(forgottenBefore());
   }
   if (query.q) {
-    const like = `%${query.q}%`;
-    conditions.push('(r.number LIKE ? OR r.customer_name LIKE ? OR r.customer_phone LIKE ? OR r.brand LIKE ? OR r.model LIKE ? OR r.imei LIKE ?)');
-    values.push(like, like, like, like, like, like);
+    const match = searchFilter(query.q, { words: ['r.brand', 'r.model', 'r.customer_name'], whole: ['r.number', 'r.customer_phone', 'r.imei'] });
+    conditions.push(match.condition);
+    values.push(...match.values);
   }
   return all(`${REPAIR_SELECT} WHERE ${conditions.join(' AND ')} ORDER BY r.id DESC LIMIT 300`, ...values).map(repair => toResponse(repair, user));
 });

@@ -3,7 +3,7 @@
 const { all, get, run, tx } = require('../db');
 const { getSetting } = require('../settings');
 const { route, fail } = require('../http');
-const { cents, euros, localDate, isDate, str } = require('../utils');
+const { cents, euros, localDate, isDate, str, searchFilter } = require('../utils');
 const { recordSale } = require('./movements');
 
 const isAdmin = (user) => user.role === 'admin';
@@ -51,9 +51,9 @@ route('GET', '/api/stock', 'user', ({ user, query }) => {
   const conditions = [query.sold === '1' ? 'd.sold_on IS NOT NULL' : 'd.sold_on IS NULL'];
   const values = [];
   if (query.q) {
-    const like = `%${query.q}%`;
-    conditions.push('(d.brand LIKE ? OR d.model LIKE ? OR d.imei LIKE ?)');
-    values.push(like, like, like);
+    const match = searchFilter(query.q, { words: ['d.brand', 'd.model', 'd.ram', 'd.storage', 'd.notes'], whole: ['d.imei'] });
+    conditions.push(match.condition);
+    values.push(...match.values);
   }
   const devices = all(`SELECT d.* FROM devices d WHERE ${conditions.join(' AND ')}
                        ORDER BY COALESCE(d.sold_on, d.purchased_on) DESC, d.id DESC LIMIT 500`, ...values);

@@ -211,6 +211,7 @@ Tres ayudas de `core.js` aparecen en todas partes:
 | Añadir un ajuste | `DEFAULT_SETTINGS` en `src/defaults.js` y una sección de `SCHEMAS` en `public/js/views/settings.js` (el formulario se genera solo) |
 | Añadir una pestaña de Ajustes | `TAB_GROUPS` en `public/js/views/settings.js`, más su entrada en `SCHEMAS` o en `CUSTOM_TABS` |
 | Que una tabla se vea bien en el móvil | Clase `cards` y las marcas `m-…` de sus celdas (ver *Tamaños de pantalla*) |
+| Cambiar cómo buscan los buscadores | `searchFilter()` en `src/utils.js`: cada palabra puede estar en cualquier columna de texto (marca, modelo…), y los números (IMEI, teléfono, n.º) se buscan enteros |
 | Añadir una pantalla | Crear `public/js/views/mi-vista.js` y registrarla en `ROUTES` de `public/js/app.js`, indicando su grupo del menú |
 | Añadir una ruta a la API | El archivo correspondiente de `src/routes/` (o uno nuevo, añadiéndolo en `src/api.js`) |
 | Añadir una columna a una tabla | El `CREATE TABLE` y la función `migrate()` de `src/db.js` (la migración actualiza las bases de datos ya existentes) |

@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const { all, get, run, tx, ID_DOCUMENTS_DIR } = require('../db');
 const { getSetting, setSetting } = require('../settings');
 const { route, fail, HttpError } = require('../http');
-const { cents, euros, localDate, isDate, str, upper, dateRange } = require('../utils');
+const { cents, euros, localDate, isDate, str, upper, dateRange, searchFilter } = require('../utils');
 const { recordExpense } = require('./movements');
 
 const PURCHASE_SELECT = 'SELECT p.*, u.name AS user_name FROM purchases p LEFT JOIN users u ON u.id = p.user_id';
@@ -68,9 +68,9 @@ route('GET', '/api/purchases', 'user', ({ user, query }) => {
   const conditions = ['1=1'];
   const values = [];
   if (query.q) {
-    const like = `%${query.q}%`;
-    conditions.push('(p.number LIKE ? OR p.seller_name LIKE ? OR p.seller_nif LIKE ? OR p.brand LIKE ? OR p.model LIKE ? OR p.imei LIKE ?)');
-    values.push(like, like, like, like, like, like);
+    const match = searchFilter(query.q, { words: ['p.brand', 'p.model', 'p.seller_name'], whole: ['p.number', 'p.seller_nif', 'p.imei'] });
+    conditions.push(match.condition);
+    values.push(...match.values);
   }
   return all(`${PURCHASE_SELECT} WHERE ${conditions.join(' AND ')} ORDER BY p.id DESC LIMIT 300`, ...values).map(toResponse);
 });

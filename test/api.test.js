@@ -330,6 +330,24 @@ test('buying a used phone adds it to stock, records the expense and keeps the id
   assert.equal((await admin('GET', '/api/search?q=Seller')).data.purchases.length, 1);
 });
 
+test('searching for brand and model together finds the phone', async () => {
+  const phones = [
+    { brand: 'Samsung', model: 'GALAXY A18 BLACK', imei: '351300000000018', cost: 100 },
+    { brand: 'Redmi', model: '14C VERDE', imei: '861313131313131', cost: 90 },
+  ];
+  const ids = [];
+  for (const phone of phones) ids.push((await admin('POST', '/api/admin/stock', phone)).data.id);
+  const found = async (q) => (await admin('GET', `/api/stock?q=${encodeURIComponent(q)}`)).data.map(device => device.imei);
+  assert.deepEqual(await found('Samsung Galaxy A18'), ['351300000000018']);
+  assert.deepEqual(await found('galaxy samsung a18'), ['351300000000018']);
+  assert.deepEqual(await found('861313131313131'), ['861313131313131']);
+  // A number in the name is not found inside another phone's IMEI.
+  assert.deepEqual(await found('Redmi 13'), []);
+  const search = (await admin('GET', '/api/search?q=Samsung%20Galaxy%20A18')).data;
+  assert.deepEqual(search.stock.map(device => device.title), ['Samsung GALAXY A18 BLACK IMEI 351300000000018']);
+  for (const id of ids) await admin('DELETE', `/api/admin/stock/${id}`);
+});
+
 test('a phone bought second-hand can be taken out of stock and its contract stays', async () => {
   const seller = { seller_name: 'Other Seller', seller_nif: '00000001R', seller_address: 'Street 2', model: 'Mistake', imei: '358000000000099', price: 10 };
   const purchase = await admin('POST', '/api/purchases', { ...seller, add_to_stock: true, payment_method: 'Efectivo' });
