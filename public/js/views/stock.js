@@ -10,6 +10,24 @@ const CONDITIONS = { new: 'Nuevo', used: 'Segunda mano' };
 const WARRANTY_BY_CONDITION = { new: 'Producto nuevo', used: 'Segunda mano / reacondicionado' };
 
 const deviceName = (device) => [device.brand, device.model].filter(Boolean).join(' ');
+// The usual sizes, offered as buttons under the RAM and storage fields; the field still takes any other value.
+const RAM_SIZES = ['2 GB', '3 GB', '4 GB', '6 GB', '8 GB', '12 GB', '16 GB'];
+const STORAGE_SIZES = ['32 GB', '64 GB', '128 GB', '256 GB', '512 GB', '1 TB'];
+// Same rule as the server: a bare number is GB, except storage of 1 or 2, which is TB.
+const withUnit = (text, name) => {
+  const match = text.trim().match(/^(\d{1,4})\s*(gb|g|tb|t)?$/i);
+  if (!match) return text.trim();
+  const number = Number(match[1]);
+  const terabytes = match[2] ? match[2][0].toLowerCase() === 't' : name === 'storage' && number <= 2;
+  return `${number} ${terabytes ? 'TB' : 'GB'}`;
+};
+const memoryField = (label, name, value, sizes) => `
+  <div class="field">${label}
+    <input type="text" name="${name}" value="${value}" placeholder="o escribe otro" inputmode="numeric" autocomplete="off">
+    <div class="size-picks" data-sizes="${name}">
+      ${sizes.map(size => `<button type="button" class="${size === value ? 'on' : ''}" data-size="${size}">${size.replace(' GB', '')}</button>`).join('')}
+    </div>
+  </div>`;
 const deviceMemory = (device) => [device.ram && `${device.ram} RAM`, device.storage].filter(Boolean);
 // Phones added before RAM and storage had their own fields carry them in the model, e.g. "A7 PRO 4GB/128GB".
 function labelFor(device) {
@@ -229,8 +247,8 @@ export async function stockView(root) {
         <form data-device-form class="settings-grid">
           <label class="field">Marca<input type="text" name="brand" value="${value('brand')}"></label>
           <label class="field">Modelo<input type="text" name="model" value="${value('model')}" placeholder="ej. Galaxy A16"></label>
-          <label class="field">RAM<input type="text" name="ram" value="${value('ram')}" placeholder="4 GB"></label>
-          <label class="field">Almacenamiento<input type="text" name="storage" value="${value('storage')}" placeholder="128 GB"></label>
+          ${memoryField('RAM (GB)', 'ram', value('ram'), RAM_SIZES)}
+          ${memoryField('Almacenamiento (GB)', 'storage', value('storage'), STORAGE_SIZES)}
           <label class="field">IMEI<input type="text" name="imei" value="${value('imei')}" inputmode="numeric"></label>
           <label class="field">Estado
             <select name="condition">
@@ -249,6 +267,21 @@ export async function stockView(root) {
       foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>Guardar</button>`,
       wide: true,
       onMount: (dialog, close) => {
+        const markSize = (input) => {
+          for (const button of dialog.querySelectorAll(`[data-sizes="${input.name}"] button`)) {
+            button.classList.toggle('on', button.dataset.size === withUnit(input.value, input.name));
+          }
+        };
+        on(dialog, 'click', '[data-size]', (button) => {
+          const input = dialog.querySelector(`input[name="${button.parentElement.dataset.sizes}"]`);
+          input.value = button.classList.contains('on') ? '' : button.dataset.size;
+          markSize(input);
+        });
+        on(dialog, 'input', 'input[name="ram"], input[name="storage"]', markSize);
+        on(dialog, 'change', 'input[name="ram"], input[name="storage"]', (input) => {
+          input.value = withUnit(input.value, input.name);
+          markSize(input);
+        });
         dialog.querySelector('[data-ok]').onclick = async () => {
           const fields = dialog.querySelector('[data-device-form]').elements;
           const cost = parseMoney(fields.cost.value);

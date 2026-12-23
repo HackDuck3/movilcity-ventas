@@ -28,12 +28,22 @@ function findDevice(id) {
   return device;
 }
 
+// "4" → "4 GB", "8gb" → "8 GB". Storage of 1 or 2 means terabytes. Anything else stays as typed.
+function memorySize(value, { terabytesUpTo = 0 } = {}) {
+  const text = str(value, 20);
+  const match = text.match(/^(\d{1,4})\s*(gb|g|tb|t)?$/i);
+  if (!match) return text;
+  const number = Number(match[1]);
+  const unit = match[2] ? (match[2][0].toLowerCase() === 't' ? 'TB' : 'GB') : (number <= terabytesUpTo ? 'TB' : 'GB');
+  return `${number} ${unit}`;
+}
+
 function fieldsFromBody(body) {
   const fields = {
     brand: str(body.brand, 60),
     model: str(body.model, 80),
-    ram: str(body.ram, 20),
-    storage: str(body.storage, 20),
+    ram: memorySize(body.ram),
+    storage: memorySize(body.storage, { terabytesUpTo: 2 }),
     imei: str(body.imei, 40),
     condition: body.condition === 'used' ? 'used' : 'new',
     cost: cents(body.cost),

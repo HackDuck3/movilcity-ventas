@@ -330,6 +330,20 @@ test('buying a used phone adds it to stock, records the expense and keeps the id
   assert.equal((await admin('GET', '/api/search?q=Seller')).data.purchases.length, 1);
 });
 
+test('RAM and storage typed as bare numbers get their unit', async () => {
+  const add = async (ram, storage) => {
+    const { data } = await admin('POST', '/api/admin/stock', { model: 'Units', ram, storage, cost: 1 });
+    const device = (await admin('GET', '/api/stock?q=Units')).data.find(item => item.id === data.id);
+    await admin('DELETE', `/api/admin/stock/${data.id}`);
+    return [device.ram, device.storage];
+  };
+  assert.deepEqual(await add('4', '128'), ['4 GB', '128 GB']);
+  assert.deepEqual(await add('8gb', '1'), ['8 GB', '1 TB']);
+  assert.deepEqual(await add(' 12 GB ', '2tb'), ['12 GB', '2 TB']);
+  assert.deepEqual(await add('', ''), ['', '']);
+  assert.deepEqual(await add('8+8', '256 GB'), ['8+8', '256 GB']);
+});
+
 test('searching for brand and model together finds the phone', async () => {
   const phones = [
     { brand: 'Samsung', model: 'GALAXY A18 BLACK', imei: '351300000000018', cost: 100 },

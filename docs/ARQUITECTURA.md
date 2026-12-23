@@ -160,6 +160,7 @@ El esquema completo, comentado, está al principio de `src/db.js`.
 - *Pegadas*: sin hueco ni esquinas redondeadas, con una línea discontinua para cortar varias a la vez. Sin esa opción van separadas 3 mm.
 - En *Stock* se eligen móviles con las casillas (o todos), o uno con su botón de etiqueta. Si a alguno le falta el precio de venta, el administrador lo escribe en ese momento y se guarda en el móvil; un trabajador solo ve cuáles faltan.
 - La RAM y el almacenamiento son columnas de `devices` (`ram`, `storage`). `splitMemory()` de `delivery-note.js` los separa del modelo al leer un albarán y, para los móviles guardados antes, al imprimir su etiqueta (sin cambiar lo guardado).
+- Un número solo en RAM o almacenamiento se guarda con su unidad: «4» → «4 GB», y en almacenamiento «1» o «2» → «1 TB»/«2 TB» (`memorySize()` en `src/routes/stock.js`; la ventana del móvil hace lo mismo al salir de la casilla). Debajo de cada casilla hay botones con las medidas típicas (`RAM_SIZES`, `STORAGE_SIZES` en `views/stock.js`).
 - *Etiquetas de otros productos* (portátiles, tablets, accesorios…) se escriben a mano con dos detalles libres y no se guardan.
 
 ### Panel de casa
@@ -200,6 +201,7 @@ Tres ayudas de `core.js` aparecen en todas partes:
 
 - **Ordenador** (más de 1100 px): menú lateral completo. **Pantalla mediana** (821–1100 px): el menú lateral se queda en iconos. **Móvil** (820 px o menos): barra de abajo con cuatro accesos y «Más»; para los administradores son Caja, Panel, Reparaciones y Buscar (`ADMIN_MOBILE_BAR_PREFERENCE` en `app.js`).
 - Las tablas con la clase `cards` se convierten en fichas en el móvil (700 px o menos). Cada celda dice qué es: `m-main` (primera línea, a la izquierda), `m-amount` (primera línea, a la derecha), `m-check`, `m-actions` y `m-hide` (no se ve en el móvil). El resto va debajo en pequeño, con `data-m` como rótulo (`data-m="Beneficio"`). Para una tabla nueva basta con la clase y esas marcas; en el ordenador no cambia nada.
+- En pantallas táctiles las casillas usan letra de 16 px: con menos, el iPhone amplía la página al tocarlas.
 - En el móvil las ventanas salen desde abajo, con los botones siempre a la vista, y los filtros de Movimientos se pliegan (`details.collapsible-filters`).
 
 ## Dónde tocar para…
