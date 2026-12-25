@@ -362,6 +362,16 @@ test('searching for brand and model together finds the phone', async () => {
   for (const id of ids) await admin('DELETE', `/api/admin/stock/${id}`);
 });
 
+test('a second-hand purchase keeps RAM and storage and passes them to stock', async () => {
+  const seller = { seller_name: 'Memory Seller', seller_nif: '00000002W', seller_address: 'Street 3', model: 'Memory Phone', imei: '358000000000123', price: 30 };
+  const purchase = await admin('POST', '/api/purchases', { ...seller, ram: '4', storage: '128', add_to_stock: true, payment_method: 'Efectivo' });
+  const stored = (await admin('GET', `/api/purchases/${purchase.data.id}`)).data;
+  assert.deepEqual([stored.ram, stored.storage], ['4 GB', '128 GB']);
+  const device = (await admin('GET', '/api/stock?q=358000000000123')).data[0];
+  assert.deepEqual([device.ram, device.storage, device.model], ['4 GB', '128 GB', 'Memory Phone']);
+  await admin('DELETE', `/api/admin/stock/${device.id}`);
+});
+
 test('a phone bought second-hand can be taken out of stock and its contract stays', async () => {
   const seller = { seller_name: 'Other Seller', seller_nif: '00000001R', seller_address: 'Street 2', model: 'Mistake', imei: '358000000000099', price: 10 };
   const purchase = await admin('POST', '/api/purchases', { ...seller, add_to_stock: true, payment_method: 'Efectivo' });

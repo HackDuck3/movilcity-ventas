@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const { all, get, run, tx, ID_DOCUMENTS_DIR } = require('../db');
 const { getSetting, setSetting } = require('../settings');
 const { route, fail, HttpError } = require('../http');
-const { cents, euros, localDate, isDate, str, upper, dateRange, searchFilter } = require('../utils');
+const { cents, euros, localDate, isDate, str, upper, dateRange, searchFilter, memorySize } = require('../utils');
 const { recordExpense } = require('./movements');
 
 const PURCHASE_SELECT = 'SELECT p.*, u.name AS user_name FROM purchases p LEFT JOIN users u ON u.id = p.user_id';
@@ -39,6 +39,8 @@ function fieldsFromBody(body) {
     seller_phone: str(body.seller_phone, 30),
     brand: str(body.brand, 60),
     model: str(body.model, 80),
+    ram: memorySize(body.ram),
+    storage: memorySize(body.storage, { terabytesUpTo: 2 }),
     imei: str(body.imei, 40),
     condition: str(body.condition, 300),
     price: cents(body.price),
@@ -91,8 +93,8 @@ route('POST', '/api/purchases', 'user', ({ user, body }) => {
     const number = takeNextNumber();
     let deviceId = null;
     if (body.add_to_stock && getSetting('modules').stock) {
-      deviceId = run(`INSERT INTO devices (brand, model, imei, condition, cost, notes, purchased_on, user_id) VALUES (?,?,?,?,?,?,?,?)`,
-        f.brand, f.model, f.imei, 'used', f.price, `Compra ${number}${f.condition ? ` · ${f.condition}` : ''}`, date, user.id).id;
+      deviceId = run(`INSERT INTO devices (brand, model, ram, storage, imei, condition, cost, notes, purchased_on, user_id) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+        f.brand, f.model, f.ram, f.storage, f.imei, 'used', f.price, `Compra ${number}${f.condition ? ` · ${f.condition}` : ''}`, date, user.id).id;
     }
     const movementId = body.expense_category_id
       ? recordExpense({
@@ -100,9 +102,9 @@ route('POST', '/api/purchases', 'user', ({ user, body }) => {
         description: `Compra ${number} · ${device} IMEI ${f.imei}`, date,
       }, user)
       : null;
-    const { id } = run(`INSERT INTO purchases (number, date, seller_name, seller_nif, seller_address, seller_phone, brand, model, imei,
-                        condition, price, payment_method, device_id, movement_id, user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      number, date, f.seller_name, f.seller_nif, f.seller_address, f.seller_phone, f.brand, f.model, f.imei,
+    const { id } = run(`INSERT INTO purchases (number, date, seller_name, seller_nif, seller_address, seller_phone, brand, model, ram, storage, imei,
+                        condition, price, payment_method, device_id, movement_id, user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      number, date, f.seller_name, f.seller_nif, f.seller_address, f.seller_phone, f.brand, f.model, f.ram, f.storage, f.imei,
       f.condition, f.price, f.payment_method, deviceId, movementId, user.id);
     return { ok: true, id, number };
   });

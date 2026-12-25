@@ -56,6 +56,7 @@ public/
     purchase-contract.js  Contrato imprimible de compra de segunda mano (dos copias A4)
     delivery-note.js      Lee el texto de un albarán de proveedor (modelo, RAM, almacenamiento, IMEIs y precio)
     labels.js             Etiquetas de precio del escaparate y la hoja A4 donde se imprimen
+    memory-sizes.js       Casillas de RAM y almacenamiento con botones de medidas (Stock y Compras)
     movement-form.js      Formulario de venta/gasto
     charts.js             Gráficos SVG
     views/                Una pantalla por archivo
@@ -160,7 +161,7 @@ El esquema completo, comentado, está al principio de `src/db.js`.
 - *Pegadas*: sin hueco ni esquinas redondeadas, con una línea discontinua para cortar varias a la vez. Sin esa opción van separadas 3 mm.
 - En *Stock* se eligen móviles con las casillas (o todos), o uno con su botón de etiqueta. Si a alguno le falta el precio de venta, el administrador lo escribe en ese momento y se guarda en el móvil; un trabajador solo ve cuáles faltan.
 - La RAM y el almacenamiento son columnas de `devices` (`ram`, `storage`). `splitMemory()` de `delivery-note.js` los separa del modelo al leer un albarán y, para los móviles guardados antes, al imprimir su etiqueta (sin cambiar lo guardado).
-- Un número solo en RAM o almacenamiento se guarda con su unidad: «4» → «4 GB», y en almacenamiento «1» o «2» → «1 TB»/«2 TB» (`memorySize()` en `src/routes/stock.js`; la ventana del móvil hace lo mismo al salir de la casilla). Debajo de cada casilla hay botones con las medidas típicas (`RAM_SIZES`, `STORAGE_SIZES` en `views/stock.js`).
+- Un número solo en RAM o almacenamiento se guarda con su unidad: «4» → «4 GB», y en almacenamiento «1» o «2» → «1 TB»/«2 TB» (`memorySize()` en `src/utils.js`; la pantalla hace lo mismo al salir de la casilla). Debajo de cada casilla hay botones con las medidas típicas (`public/js/memory-sizes.js`). Las mismas casillas están en la compra de segunda mano, que guarda la RAM y el almacenamiento en el contrato y en el móvil que pasa al stock.
 - *Etiquetas de otros productos* (portátiles, tablets, accesorios…) se escriben a mano con dos detalles libres y no se guardan.
 
 ### Panel de casa

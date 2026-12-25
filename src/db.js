@@ -205,6 +205,8 @@ CREATE TABLE IF NOT EXISTS purchases (
   seller_phone   TEXT NOT NULL DEFAULT '',
   brand          TEXT NOT NULL DEFAULT '',
   model          TEXT NOT NULL,
+  ram            TEXT NOT NULL DEFAULT '',
+  storage        TEXT NOT NULL DEFAULT '',
   imei           TEXT NOT NULL DEFAULT '',
   condition      TEXT NOT NULL DEFAULT '',
   price          INTEGER NOT NULL,
@@ -286,8 +288,10 @@ function migrate() {
   for (const column of ['customer_id', 'rectifies_id']) {
     if (!hasColumn('invoices', column)) db.exec(`ALTER TABLE invoices ADD COLUMN ${column} INTEGER`);
   }
-  for (const column of ['ram', 'storage']) {
-    if (!hasColumn('devices', column)) db.exec(`ALTER TABLE devices ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
+  for (const table of ['devices', 'purchases']) {
+    for (const column of ['ram', 'storage']) {
+      if (!hasColumn(table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
+    }
   }
   if (!hasColumn('repairs', 'device_type')) db.exec("ALTER TABLE repairs ADD COLUMN device_type TEXT NOT NULL DEFAULT 'phone'");
   if (!hasColumn('repairs', 'movement_id')) db.exec('ALTER TABLE repairs ADD COLUMN movement_id INTEGER');

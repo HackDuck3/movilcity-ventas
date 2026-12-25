@@ -3,7 +3,7 @@
 const { all, get, run, tx } = require('../db');
 const { getSetting } = require('../settings');
 const { route, fail } = require('../http');
-const { cents, euros, localDate, isDate, str, searchFilter } = require('../utils');
+const { cents, euros, localDate, isDate, str, searchFilter, memorySize } = require('../utils');
 const { recordSale } = require('./movements');
 
 const isAdmin = (user) => user.role === 'admin';
@@ -26,16 +26,6 @@ function findDevice(id) {
   const device = get('SELECT * FROM devices WHERE id = ?', Number(id));
   if (!device) fail(404, 'Móvil no encontrado');
   return device;
-}
-
-// "4" → "4 GB", "8gb" → "8 GB". Storage of 1 or 2 means terabytes. Anything else stays as typed.
-function memorySize(value, { terabytesUpTo = 0 } = {}) {
-  const text = str(value, 20);
-  const match = text.match(/^(\d{1,4})\s*(gb|g|tb|t)?$/i);
-  if (!match) return text;
-  const number = Number(match[1]);
-  const unit = match[2] ? (match[2][0].toLowerCase() === 't' ? 'TB' : 'GB') : (number <= terabytesUpTo ? 'TB' : 'GB');
-  return `${number} ${unit}`;
 }
 
 function fieldsFromBody(body) {

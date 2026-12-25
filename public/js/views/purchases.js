@@ -4,6 +4,7 @@ import {
 } from '../core.js';
 import { purchaseContract } from '../purchase-contract.js';
 import { printDocument } from '../invoice.js';
+import { memoryFieldsHtml, attachMemoryFields } from '../memory-sizes.js';
 
 const SECTION = '#/compras';
 const ID_PHOTO_MAX_SIDE = 1600;
@@ -194,6 +195,7 @@ function renderEditor(root) {
         <div class="settings-grid">
           ${textField('brand', 'Marca')}
           ${textField('model', 'Modelo')}
+          ${memoryFieldsHtml()}
           ${textField('imei', 'IMEI', 'marca *#06# en el móvil para verlo')}
           ${textField('condition', 'Estado', 'golpes, batería, pantalla, accesorios que entrega…', true)}
         </div>
@@ -225,6 +227,7 @@ function renderEditor(root) {
     </form>`;
 
   const form = root.querySelector('[data-form]');
+  attachMemoryFields(form);
 
   async function save({ print }) {
     const fields = form.elements;
@@ -233,7 +236,8 @@ function renderEditor(root) {
     const body = {
       seller_name: fields.seller_name.value, seller_nif: fields.seller_nif.value,
       seller_address: fields.seller_address.value, seller_phone: fields.seller_phone.value,
-      brand: fields.brand.value, model: fields.model.value, imei: fields.imei.value, condition: fields.condition.value,
+      brand: fields.brand.value, model: fields.model.value, ram: fields.ram.value, storage: fields.storage.value,
+      imei: fields.imei.value, condition: fields.condition.value,
       price: Number.isFinite(price) ? price : null,
       payment_method: fields.payment_method.value,
       add_to_stock: !!fields.add_to_stock?.checked,

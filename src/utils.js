@@ -53,4 +53,14 @@ function searchFilter(text, { words = [], whole = [] }) {
   return { condition: `(${parts.join(' OR ')})`, values };
 }
 
-module.exports = { cents, euros, pad, localDate, addDays, isDate, str, upper, isColor, dateRange, searchFilter };
+// RAM and storage of a phone: "4" → "4 GB", "8gb" → "8 GB"; storage of 1 or 2 means terabytes. Anything else stays as typed.
+function memorySize(value, { terabytesUpTo = 0 } = {}) {
+  const text = str(value, 20);
+  const match = text.match(/^(\d{1,4})\s*(gb|g|tb|t)?$/i);
+  if (!match) return text;
+  const number = Number(match[1]);
+  const unit = match[2] ? (match[2][0].toLowerCase() === 't' ? 'TB' : 'GB') : (number <= terabytesUpTo ? 'TB' : 'GB');
+  return `${number} ${unit}`;
+}
+
+module.exports = { cents, euros, pad, localDate, addDays, isDate, str, upper, isColor, dateRange, searchFilter, memorySize };

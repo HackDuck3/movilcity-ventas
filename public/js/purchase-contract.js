@@ -35,6 +35,7 @@ function contractBlocks(purchase, settings, copyLabel) {
       <h4>Terminal que se vende</h4>
       <table class="contract-table">
         ${row('Marca y modelo', [purchase.brand, purchase.model].filter(Boolean).join(' '))}
+        ${purchase.ram || purchase.storage ? row('Memoria', [purchase.ram && `${purchase.ram} RAM`, purchase.storage].filter(Boolean).join(' · ')) : ''}
         ${row('IMEI', purchase.imei)}
         ${row('Estado', purchase.condition)}
         ${row('Precio', price)}
