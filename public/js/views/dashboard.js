@@ -81,9 +81,13 @@ function chartCard(title) {
     </div>`;
 }
 
+// On a phone the chart is narrow, so it is also made shorter to keep its proportions.
+const PHONE_CHART_HEIGHT = 170;
+
 function drawSalesChart(element, { labels, titles, sales, profit, height, onClick }) {
   const draw = () => groupedBars(element, {
-    labels, titles, height, onClick,
+    labels, titles, onClick,
+    height: matchMedia('(max-width: 700px)').matches ? Math.min(height, PHONE_CHART_HEIGHT) : height,
     series: [
       { name: 'Ventas', color: 'var(--series-1)', values: sales },
       { name: 'Beneficio', color: 'var(--series-2)', values: profit },
