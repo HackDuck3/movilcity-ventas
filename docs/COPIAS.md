@@ -30,11 +30,14 @@ En el ordenador que va a guardar las copias (un Mac o un Linux que llegue a la a
 2. Crea el archivo `~/.movilcity-backup.env` con la dirección de la aplicación y el token que aparece en *Ajustes → Datos y copias*:
 
    ```bash
-   APP_URL=http://DIRECCION-DE-LA-APP:4747
+   APP_URL="http://DIRECCION-EN-CASA:4747 http://DIRECCION-TAILSCALE:4747"
    BACKUP_TOKEN=pega-aqui-el-token
    BACKUP_DIR="$HOME/Copias Movil City"
    KEEP=30
    ```
+
+   `APP_URL` admite varias direcciones separadas por espacios: se usa la primera que responde. Con la de casa y la de Tailscale, un portátil saca la copia esté donde esté.
+   `KEEP` son los días que se guardan: las copias más antiguas se borran por la fecha de su nombre. En un Mac, una tarea programada puede crear y borrar sus propias copias en iCloud Drive pero no ver la carpeta, así que un archivo que pongas tú a mano ahí no se borra solo.
 
 3. Protege ese archivo y prueba el script una vez:
 
@@ -48,7 +51,15 @@ En el ordenador que va a guardar las copias (un Mac o un Linux que llegue a la a
 
    Debe aparecer `copia guardada: …` y el archivo en la carpeta.
 
-4. Prográmalo a diario. Abre el programador de tareas:
+4. Prográmalo a diario.
+
+   **En un Mac**, mejor con `launchd` que con `cron`: `cron` se salta la copia si a esa hora el portátil está cerrado. Crea `~/Library/LaunchAgents/com.movilcity.backup.plist` que ejecute `/bin/bash ~/fetch-backup.sh --if-missing` cada hora (`StartInterval` 3600) y al iniciar sesión (`RunAtLoad`). Con `--if-missing` el script no hace nada si la copia de hoy ya está, así que sale una al día, la primera hora en que el Mac está encendido. Actívalo con:
+
+   ```bash
+   launchctl load ~/Library/LaunchAgents/com.movilcity.backup.plist
+   ```
+
+   **En Linux**, abre el programador de tareas:
 
    ```bash
    crontab -e
