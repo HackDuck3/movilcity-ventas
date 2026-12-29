@@ -1,6 +1,6 @@
 // Phone stock: add each phone with its cost, sell it with one click and let the app work out the profit.
 import {
-  state, esc, icon, money, fmtDate, today, toast, isAdmin, parseMoney, moneyInput, confirmDialog, modal, debounce, on, tryApi, asksPaymentMethod, paymentOptions, paymentChosen,
+  state, esc, icon, money, fmtDate, today, toast, isAdmin, parseMoney, moneyInput, confirmDialog, modal, debounce, latestRequest, on, tryApi, asksPaymentMethod, paymentOptions, paymentChosen,
 } from '../core.js';
 import { parseDeliveryNote, splitMemory } from '../delivery-note.js';
 import { printLabels } from '../labels.js';
@@ -30,10 +30,26 @@ function ticketUrl(device, movementId, price) {
   return `#/tickets/nueva?${query}`;
 }
 
-function devicesTable(devices, showSold, selected) {
-  if (!devices.length) {
-    return `<div class="empty">${showSold ? 'Todavía no se ha vendido ningún móvil del stock' : 'No hay móviles en stock'}</div>`;
-  }
+// Case, accents and spacing do not matter: "iphone13", "a18 samsung", "128gb" and "4/128" all match.
+const normalize = (text) => String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const squeeze = (text) => text.replace(/[\s/+\-.]/g, '');
+
+// Every word has to be in the name, memory or notes; a query of digits is looked for inside the IMEI.
+function matchesSearch(device, query) {
+  const text = normalize(query).trim();
+  if (!text) return true;
+  if (/^[\d\s]+$/.test(text) && text.replace(/\s/g, '').length >= 3 && device.imei.includes(text.replace(/\s/g, ''))) return true;
+  const haystack = normalize([device.brand, device.model, device.ram, device.storage, device.notes].join(' '));
+  const squeezed = squeeze(haystack);
+  return text.split(/[\s/+]+/).filter(Boolean).every(word => haystack.includes(word) || squeezed.includes(squeeze(word)));
+}
+
+const labelMark = (device) => (device.label_printed_at
+  ? `<div class="label-mark" title="Etiqueta impresa el ${esc(fmtDate(device.label_printed_at.slice(0, 10)))}">${icon('tag')} Etiqueta ${esc(fmtDate(device.label_printed_at.slice(0, 10)).slice(0, 5))}</div>`
+  : '');
+
+function devicesTable(devices, showSold, selected, emptyText) {
+  if (!devices.length) return `<div class="empty">${emptyText}</div>`;
   const showCost = devices.some(device => device.cost !== undefined);
   const actions = (device) => (showSold ? '' : `
     <div class="row-actions">
@@ -44,11 +60,12 @@ function devicesTable(devices, showSold, selected) {
         <button class="btn btn-ghost btn-icon btn-danger" data-delete="${device.id}" title="Borrar">${icon('trash')}</button>` : ''}
     </div>`);
   const row = (device) => `
-    <tr>
+    <tr class="${selected.has(device.id) ? 'chosen' : ''}">
       ${showSold ? '' : `<td class="m-check"><input type="checkbox" data-select="${device.id}" ${selected.has(device.id) ? 'checked' : ''} aria-label="Elegir para etiquetas"></td>`}
       <td class="m-main"><b>${esc(deviceName(device))}</b>
         ${deviceMemory(device).length ? `<div class="desc">${esc(deviceMemory(device).join(' · '))}</div>` : ''}
-        ${device.notes ? `<div class="desc">${esc(device.notes)}</div>` : ''}</td>
+        ${device.notes ? `<div class="desc">${esc(device.notes)}</div>` : ''}
+        ${showSold ? '' : labelMark(device)}</td>
       <td class="muted">${esc(device.imei || '—')}</td>
       <td>${CONDITIONS[device.condition]}</td>
       ${showCost ? `<td class="r num" data-m="Coste">${money(device.cost)}</td>` : ''}
@@ -59,7 +76,7 @@ function devicesTable(devices, showSold, selected) {
   return `
     <table class="t cards">
       <thead><tr>
-        ${showSold ? '' : `<th><input type="checkbox" data-select-all ${devices.every(device => selected.has(device.id)) ? 'checked' : ''} aria-label="Elegir todos"></th>`}
+        ${showSold ? '' : `<th><input type="checkbox" data-select-all ${devices.every(device => selected.has(device.id)) ? 'checked' : ''} aria-label="Elegir todos los que se ven"></th>`}
         <th>Móvil</th><th>IMEI</th><th>Estado</th>${showCost ? '<th class="r">Coste</th>' : ''}
         <th class="r">Precio de venta</th><th>${showSold ? 'Vendido' : 'Comprado'}</th><th></th>
       </tr></thead>
@@ -67,16 +84,29 @@ function devicesTable(devices, showSold, selected) {
     </table>`;
 }
 
-function summaryHtml(devices) {
-  if (!devices.length || devices[0].cost === undefined) return '';
-  const invested = devices.reduce((sum, device) => sum + device.cost, 0);
-  return `<div class="muted" style="margin-bottom:10px">${devices.length} móvil(es) en stock · ${money(invested)} invertidos</div>`;
+function summaryHtml(devices, shown) {
+  if (!devices.length) return '';
+  const invested = devices[0].cost === undefined ? '' : ` · ${money(devices.reduce((sum, device) => sum + device.cost, 0))} invertidos`;
+  const showing = shown === devices.length ? '' : ` · se ven ${shown}`;
+  return `<div class="muted" style="margin-bottom:10px">${devices.length} móvil(es) en stock${invested}${showing}</div>`;
+}
+
+// The phones chosen for labels survive new searches, other screens and reloads, until they are printed or cleared.
+const SELECTION_KEY = 'stock-label-selection';
+function loadSelection() {
+  try { return new Set(JSON.parse(localStorage.getItem(SELECTION_KEY) || '[]').map(Number)); } catch { return new Set(); }
+}
+function saveSelection(selected) {
+  try { localStorage.setItem(SELECTION_KEY, JSON.stringify([...selected])); } catch { /* storage unavailable */ }
 }
 
 export async function stockView(root) {
   let showSold = false;
-  let devices = [];
-  const selected = new Set();
+  let stock = [];        // every phone in stock, loaded once and searched here, so typing is instant
+  let devices = [];      // the ones on screen
+  let view = 'all';      // 'all' | 'unlabelled' | 'chosen'
+  const selected = loadSelection();
+  const nextSoldRequest = latestRequest();
 
   root.innerHTML = `
     <div class="page-head">
@@ -93,46 +123,111 @@ export async function stockView(root) {
           <button data-show="stock">En stock</button>
           <button data-show="sold">Vendidos</button>
         </div>
-        <input type="search" data-search placeholder="Buscar por marca, modelo o IMEI…" style="flex:1;min-width:200px">
-        <button class="btn" data-print-labels>${icon('print')} Imprimir etiquetas</button>
+        <input type="search" data-search placeholder="Buscar modelo, memoria o IMEI…" title="Si solo sale un móvil, Intro lo elige para etiquetas" style="flex:1;min-width:200px" autocomplete="off">
+      </div>
+      <div class="seg" data-views style="margin-top:10px">
+        <button data-view="all">Todos</button>
+        <button data-view="unlabelled">Sin etiqueta</button>
+        <button data-view="chosen">Elegidos</button>
       </div>
     </div>
+    <div class="selection-bar" data-selection hidden></div>
     <div data-summary></div>
     <div class="card"><div class="table-wrap" data-list><div class="empty">Cargando…</div></div></div>`;
 
   const search = root.querySelector('[data-search]');
-  const findDevice = (id) => devices.find(device => device.id === Number(id));
+  const findDevice = (id) => devices.find(device => device.id === Number(id)) || stock.find(device => device.id === Number(id));
+  const chosenDevices = () => stock.filter(device => selected.has(device.id));
 
   async function load() {
     root.querySelector('[data-show="stock"]').classList.toggle('on', !showSold);
     root.querySelector('[data-show="sold"]').classList.toggle('on', showSold);
-    const query = new URLSearchParams();
-    if (showSold) query.set('sold', '1');
-    if (search.value.trim()) query.set('q', search.value.trim());
-    const loaded = await tryApi(`/stock?${query}`);
+    root.querySelector('[data-views]').hidden = showSold;
+    if (showSold) return loadSold();
+    const loaded = await tryApi('/stock');
     if (!loaded) return;
-    devices = loaded;
-    for (const id of selected) if (!devices.some(device => device.id === id)) selected.delete(id);
-    root.querySelector('[data-print-labels]').hidden = showSold;
-    root.querySelector('[data-summary]').innerHTML = showSold ? '' : summaryHtml(devices);
+    stock = loaded;
+    // A phone sold or deleted elsewhere leaves the selection.
+    for (const id of selected) if (!stock.some(device => device.id === id)) selected.delete(id);
+    saveSelection(selected);
     renderList();
   }
 
+  // Sold phones can be thousands, so they are searched on the server.
+  async function loadSold() {
+    const isCurrent = nextSoldRequest();
+    const query = search.value.trim();
+    const loaded = await tryApi(`/stock?sold=1${query ? `&q=${encodeURIComponent(query)}` : ''}`);
+    if (!loaded || !isCurrent() || !showSold) return;
+    devices = loaded;
+    root.querySelector('[data-summary]').innerHTML = '';
+    root.querySelector('[data-selection]').hidden = true;
+    root.querySelector('[data-list]').innerHTML = devicesTable(devices, true, selected,
+      query ? 'Ningún móvil vendido coincide con la búsqueda' : 'Todavía no se ha vendido ningún móvil del stock');
+  }
+
   function renderList() {
-    root.querySelector('[data-list]').innerHTML = devicesTable(devices, showSold, selected);
-    const button = root.querySelector('[data-print-labels]');
-    button.innerHTML = `${icon('print')} Imprimir etiquetas${selected.size ? ` (${selected.size})` : ''}`;
+    if (showSold) return;
+    const unlabelled = stock.filter(device => !device.label_printed_at).length;
+    root.querySelectorAll('[data-view]').forEach(button => {
+      button.classList.toggle('on', button.dataset.view === view);
+      if (button.dataset.view === 'unlabelled') button.textContent = `Sin etiqueta (${unlabelled})`;
+      if (button.dataset.view === 'chosen') button.textContent = `Elegidos (${selected.size})`;
+    });
+    const inView = view === 'unlabelled' ? stock.filter(device => !device.label_printed_at)
+      : view === 'chosen' ? chosenDevices() : stock;
+    devices = inView.filter(device => matchesSearch(device, search.value));
+    const emptyText = !stock.length ? 'No hay móviles en stock'
+      : view === 'chosen' && !selected.size ? 'Aún no has elegido ningún móvil'
+        : view === 'unlabelled' && !unlabelled ? 'Todos los móviles tienen su etiqueta impresa'
+          : 'Ningún móvil coincide con la búsqueda';
+    root.querySelector('[data-list]').innerHTML = devicesTable(devices, false, selected, emptyText);
+    root.querySelector('[data-summary]').innerHTML = summaryHtml(stock, devices.length);
+    const bar = root.querySelector('[data-selection]');
+    bar.hidden = !selected.size;
+    bar.innerHTML = selected.size ? `
+      <span><b>${selected.size}</b> móvil(es) elegidos para etiquetas</span>
+      <span class="spacer"></span>
+      <button class="btn btn-sm" data-clear-selection>Vaciar</button>
+      <button class="btn btn-primary btn-sm" data-print-labels>${icon('print')} Imprimir ${selected.size} etiqueta(s)</button>` : '';
+  }
+
+  function toggle(id, chosen) {
+    if (chosen) selected.add(id); else selected.delete(id);
+    saveSelection(selected);
+  }
+
+  // After the print dialog: if the labels came out, they are marked as printed and the selection is emptied.
+  function askIfPrinted(list) {
+    const ask = async () => {
+      window.removeEventListener('afterprint', ask);
+      const confirmed = await confirmDialog(
+        `¿Han salido bien ${list.length === 1 ? 'la etiqueta' : `las ${list.length} etiquetas`}? Las marco como impresas${list.some(device => selected.has(device.id)) ? ' y vacío la selección' : ''}.`,
+        { okText: 'Sí, han salido bien' });
+      if (!confirmed) return;
+      await tryApi('/stock/labels-printed', { method: 'POST', body: { ids: list.map(device => device.id) } });
+      for (const device of list) selected.delete(device.id);
+      saveSelection(selected);
+      if (view === 'chosen' && !selected.size) view = 'all';
+      load();
+    };
+    window.addEventListener('afterprint', ask);
+  }
+
+  function print(list) {
+    askIfPrinted(list);
+    printLabels(list.map(labelFor), state.settings.labels);
   }
 
   // Every label needs its sale price: the admin can type the missing ones here, a worker is told which they are.
   async function printDeviceLabels(list) {
     if (!list.length) return toast('Elige los móviles con las casillas, o todos con la de arriba', 'err');
     const missing = list.filter(device => device.price == null);
-    if (!missing.length) return printLabels(list.map(labelFor), state.settings.labels);
+    if (!missing.length) return print(list);
     if (!isAdmin()) {
       return toast(`Falta el precio de venta de: ${missing.map(deviceName).join(', ')}. Pídeselo al administrador.`, 'err');
     }
-    openMissingPricesDialog(missing, () => printLabels(list.map(labelFor), state.settings.labels));
+    openMissingPricesDialog(missing, () => print(list));
   }
 
   function openMissingPricesDialog(missing, afterSaving) {
@@ -433,24 +528,45 @@ export async function stockView(root) {
     showSold = button.dataset.show === 'sold';
     load();
   });
+  on(root, 'click', '[data-view]', (button) => {
+    view = button.dataset.view;
+    renderList();
+  });
   on(root, 'click', '[data-add]', () => openDeviceDialog(null));
   on(root, 'change', '[data-select]', (box) => {
-    const id = Number(box.dataset.select);
-    if (box.checked) selected.add(id); else selected.delete(id);
+    toggle(Number(box.dataset.select), box.checked);
     renderList();
   });
   on(root, 'change', '[data-select-all]', (box) => {
-    for (const device of devices) box.checked ? selected.add(device.id) : selected.delete(device.id);
+    for (const device of devices) toggle(device.id, box.checked);
     renderList();
   });
-  on(root, 'click', '[data-print-labels]', () => printDeviceLabels(devices.filter(device => selected.has(device.id))));
+  on(root, 'click', '[data-clear-selection]', () => {
+    selected.clear();
+    saveSelection(selected);
+    if (view === 'chosen') view = 'all';
+    renderList();
+  });
+  on(root, 'click', '[data-print-labels]', () => printDeviceLabels(chosenDevices()));
   on(root, 'click', '[data-label]', (button) => printDeviceLabels([findDevice(button.dataset.label)]));
   on(root, 'click', '[data-other-labels]', openOtherLabelsDialog);
   on(root, 'click', '[data-add-delivery-note]', openDeliveryNoteDialog);
   on(root, 'click', '[data-edit]', (button) => openDeviceDialog(findDevice(button.dataset.edit)));
   on(root, 'click', '[data-sell]', (button) => openSellDialog(findDevice(button.dataset.sell)));
   on(root, 'click', '[data-delete]', (button) => deleteDevice(findDevice(button.dataset.delete)));
-  search.addEventListener('input', debounce(load, 300));
+  // In stock the search runs here on every key; sold phones are asked to the server after a short pause.
+  const searchSold = debounce(loadSold, 300);
+  search.addEventListener('input', () => (showSold ? searchSold() : renderList()));
+  // Enter with a single phone on screen chooses it and empties the box for the next one (also with a barcode reader).
+  search.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || showSold) return;
+    event.preventDefault();
+    if (devices.length !== 1) return toast(devices.length ? `Salen ${devices.length}: afina la búsqueda o marca la casilla` : 'No sale ningún móvil', 'err');
+    toggle(devices[0].id, true);
+    toast(`Elegido: ${deviceName(devices[0])} (${selected.size} en total)`, 'ok');
+    search.value = '';
+    renderList();
+  });
 
   await load();
 }

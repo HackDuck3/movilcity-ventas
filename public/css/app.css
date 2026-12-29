@@ -735,3 +735,17 @@ table.t tr.deleted td { opacity: .55; text-decoration: line-through; }
   .size-picks { flex-wrap: nowrap; }
   .size-picks button { flex: 1 1 0; min-width: 0; padding: 10px 0; font-size: 15px; }
 }
+
+/* Stock: phones chosen for labels and the mark of a label already printed */
+.selection-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 10px 14px; margin-bottom: 12px; border-radius: 12px; background: color-mix(in srgb, var(--primary) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent); }
+.selection-bar[hidden] { display: none; }
+table.t tr.chosen td { background: color-mix(in srgb, var(--primary) 6%, transparent); }
+.label-mark { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 11.5px; color: var(--series-2, #2e7d32); }
+.label-mark svg { width: 12px; height: 12px; }
+[data-views][hidden] { display: none; }
+@media (max-width: 700px) {
+  .selection-bar { top: 0; }
+  .selection-bar .spacer { display: none; }
+  .selection-bar > span:first-child { flex-basis: 100%; }
+  .selection-bar .btn { flex: 1 1 auto; }
+}

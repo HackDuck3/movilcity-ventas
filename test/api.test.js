@@ -589,6 +589,7 @@ test('workers are limited by permissions', async () => {
   assert.equal((await worker('GET', '/api/notices')).status, 200);
   assert.equal((await worker('POST', '/api/admin/notices', { title: 'x' })).status, 403);
   assert.equal((await worker('GET', '/api/admin/purchases/1/id-document')).status, 403);
+  assert.equal((await worker('POST', '/api/stock/labels-printed', { ids: [] })).status, 200);
 
   // The part cost shows the margin, and a sale with a ticket is fixed once the customer has the paper.
   const repair = (await worker('GET', '/api/repairs')).data.find(r => r.model === 'Phone');
@@ -781,4 +782,24 @@ test('static files are compressed and revalidated with ETag', async () => {
   assert.equal(fallback.status, 200);
   assert.match(fallback.headers.get('content-type'), /text\/html/);
   assert.match(await fallback.text(), /<html/i);
+});
+
+test('printed labels are remembered until the price or the name changes', async () => {
+  const add = async (model) => (await admin('POST', '/api/admin/stock', { brand: 'Label', model, imei: `35${Date.now()}${model.length}`, cost: 50, price: 99 })).data.id;
+  const first = await add('Printed One');
+  const second = await add('Printed Two');
+  const find = async (id) => (await admin('GET', '/api/stock?q=Label')).data.find(device => device.id === id);
+  assert.equal((await find(first)).label_printed_at, null);
+
+  const marked = await admin('POST', '/api/stock/labels-printed', { ids: [first, second, 'x'] });
+  assert.equal(marked.status, 200, JSON.stringify(marked.data));
+  assert.match((await find(first)).label_printed_at, /^\d{4}-\d{2}-\d{2}/);
+
+  const keep = await find(first);
+  await admin('PUT', `/api/admin/stock/${first}`, { ...keep, notes: 'only a note' });
+  assert.ok((await find(first)).label_printed_at, 'a note does not change the label');
+  await admin('PUT', `/api/admin/stock/${first}`, { ...keep, price: 89 });
+  assert.equal((await find(first)).label_printed_at, null, 'a new price needs a new label');
+
+  for (const id of [first, second]) await admin('DELETE', `/api/admin/stock/${id}`);
 });

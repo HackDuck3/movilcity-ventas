@@ -188,6 +188,7 @@ CREATE TABLE IF NOT EXISTS devices (
   notes        TEXT NOT NULL DEFAULT '',
   purchased_on TEXT NOT NULL,
   sold_on      TEXT,
+  label_printed_at TEXT, -- when its shop-window label was last printed; cleared when the price or name changes
   movement_id  INTEGER REFERENCES movements(id),
   user_id      INTEGER REFERENCES users(id),
   created_at   TEXT NOT NULL DEFAULT (datetime('now','localtime'))
@@ -288,6 +289,7 @@ function migrate() {
   for (const column of ['customer_id', 'rectifies_id']) {
     if (!hasColumn('invoices', column)) db.exec(`ALTER TABLE invoices ADD COLUMN ${column} INTEGER`);
   }
+  if (!hasColumn('devices', 'label_printed_at')) db.exec('ALTER TABLE devices ADD COLUMN label_printed_at TEXT');
   for (const table of ['devices', 'purchases']) {
     for (const column of ['ram', 'storage']) {
       if (!hasColumn(table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);

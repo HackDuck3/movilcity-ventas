@@ -56,7 +56,7 @@ route('GET', '/api/stock', 'user', ({ user, query }) => {
     values.push(...match.values);
   }
   const devices = all(`SELECT d.* FROM devices d WHERE ${conditions.join(' AND ')}
-                       ORDER BY COALESCE(d.sold_on, d.purchased_on) DESC, d.id DESC LIMIT 500`, ...values);
+                       ORDER BY COALESCE(d.sold_on, d.purchased_on) DESC, d.id DESC LIMIT ?`, ...values, query.sold === '1' ? 500 : 5000);
   return devices.map(device => toResponse(device, user));
 });
 
@@ -86,8 +86,21 @@ route('PUT', '/api/admin/stock/:id', 'admin', ({ params, body }) => {
   const device = findDevice(params.id);
   if (device.sold_on) fail(400, 'Este móvil ya está vendido');
   const f = fieldsFromBody(body);
-  run('UPDATE devices SET brand=?, model=?, ram=?, storage=?, imei=?, condition=?, cost=?, price=?, notes=?, purchased_on=? WHERE id=?',
-    f.brand, f.model, f.ram, f.storage, f.imei, f.condition, f.cost, f.price, f.notes, f.purchased_on, device.id);
+  // The printed label shows the name, memory and price: if any of them changes, the label is out of date.
+  const labelChanged = ['brand', 'model', 'ram', 'storage', 'price'].some(field => f[field] !== device[field]);
+  run(`UPDATE devices SET brand=?, model=?, ram=?, storage=?, imei=?, condition=?, cost=?, price=?, notes=?, purchased_on=?,
+       label_printed_at = CASE WHEN ? THEN NULL ELSE label_printed_at END WHERE id=?`,
+    f.brand, f.model, f.ram, f.storage, f.imei, f.condition, f.cost, f.price, f.notes, f.purchased_on, labelChanged ? 1 : 0, device.id);
+  return { ok: true };
+});
+
+// The labels of these phones have just been printed.
+route('POST', '/api/stock/labels-printed', 'user', ({ body }) => {
+  requireModule();
+  const ids = (Array.isArray(body.ids) ? body.ids : []).map(Number).filter(Number.isInteger).slice(0, 1000);
+  const now = new Date();
+  const stamp = `${localDate(now)} ${now.toTimeString().slice(0, 5)}`;
+  tx(() => ids.forEach(id => run('UPDATE devices SET label_printed_at = ? WHERE id = ? AND sold_on IS NULL', stamp, id)));
   return { ok: true };
 });
 
