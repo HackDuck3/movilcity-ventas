@@ -14,6 +14,7 @@ Se instala en un servidor propio (Umbrel, Docker o una Raspberry Pi) y se usa de
 - [Usuarios y permisos](#usuarios-y-permisos)
 - [Cómo se calcula el beneficio](#cómo-se-calcula-el-beneficio)
 - [Diseño de los documentos](#diseño-de-los-documentos)
+- [Lector de códigos de barras](#lector-de-códigos-de-barras)
 - [Datos y copias de seguridad](#datos-y-copias-de-seguridad)
 - [Avisos legales](#avisos-legales)
 - [Desarrollo](#desarrollo)
@@ -26,7 +27,7 @@ Se instala en un servidor propio (Umbrel, Docker o una Raspberry Pi) y se usa de
 | **Tickets y facturas** | Factura simplificada (ticket) y factura completa, cada una con su numeración. Tres diseños a elegir, garantía por tipo de producto, IVA desglosado opcional, conversión de ticket en factura y devoluciones con su documento rectificativo. |
 | **Reparaciones** | De móviles y de portátiles. Resguardo con los datos del equipo, las averías, la fecha prevista, la señal y el coste de la pieza. Seguimiento *en reparación → lista → recogida*, aviso por WhatsApp y cobro en caja al entregar. |
 | **Clientes** | Se guardan solos al hacer una factura o una reparación. Al escribir un nombre o un teléfono se rellenan sus datos, y su ficha reúne todo lo que ha comprado y reparado. |
-| **Stock** | Alta de cada móvil con su IMEI, su coste, su RAM y su almacenamiento. Al venderlo, el beneficio se calcula solo. Etiquetas de precio a color para el escaparate, de todos los móviles a la vez, de uno solo o de otros productos, en una hoja A4 para recortar. |
+| **Stock** | Alta de cada móvil con su IMEI, su coste, su RAM y su almacenamiento. Al venderlo, el beneficio se calcula solo. Etiquetas de precio a color para el escaparate, de todos los móviles a la vez, de uno solo o de otros productos, en una hoja A4 para recortar. Recuerda el último precio de cada modelo y permite hacer un recuento del stock con un lector de códigos de barras. |
 | **Compras** | Compra de móviles usados a particulares, con contrato para firmar, foto del documento de identidad y registro exportable. |
 | **Buscar** | Una sola caja para tickets, facturas, reparaciones, stock, compras y movimientos. Con un IMEI completo muestra su garantía: cuándo se vendió y cuánto le queda. |
 | **Panel** | Ventas, beneficio y gastos por día, mes o año, comparados con el periodo anterior, y un resumen trimestral para la gestoría, que también saca solo las facturas completas (sin las simplificadas) en un PDF o en un listado CSV. Solo para administradores. |
@@ -108,6 +109,14 @@ Los documentos en A4 comparten diseño y colores. Hay tres diseños para elegir 
 La factura, el ticket en A4 y el contrato de compra usan el diseño elegido tal cual. El resguardo de reparación, que lleva dos copias pequeñas por hoja, usa una cabecera de color en lugar de la columna.
 
 Los colores se eligen en la misma pantalla: cada paleta cambia a la vez los de la aplicación y los de los documentos.
+
+## Lector de códigos de barras
+
+No hace falta configurar nada en la aplicación: un lector USB o Bluetooth en modo teclado escribe el número y pulsa Intro, como si lo tecleara alguien. Sirve en el buscador de *Stock*, en el *Recuento*, en *Buscar* y en los campos IMEI.
+
+- Que lea códigos **1D** (los IMEI de las cajas lo son); los **2D** sirven además para códigos QR.
+- Que funcione en **modo teclado (HID)** y termine cada lectura con **Intro**, que es lo habitual de fábrica.
+- En la caja hay varios códigos: lee el que pone **IMEI** o **IMEI 1**. Si lees otro, la aplicación avisa de que no es un IMEI.
 
 ## Datos y copias de seguridad
 

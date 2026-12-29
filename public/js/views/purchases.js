@@ -5,6 +5,7 @@ import {
 import { purchaseContract } from '../purchase-contract.js';
 import { printDocument } from '../invoice.js';
 import { memoryFieldsHtml, attachMemoryFields } from '../memory-sizes.js';
+import { attachImeiField } from '../imei.js';
 
 const SECTION = '#/compras';
 const ID_PHOTO_MAX_SIDE = 1600;
@@ -230,6 +231,7 @@ function renderEditor(root) {
 
   const form = root.querySelector('[data-form]');
   attachMemoryFields(form);
+  attachImeiField(form.elements.imei);
 
   async function save({ print }) {
     const fields = form.elements;

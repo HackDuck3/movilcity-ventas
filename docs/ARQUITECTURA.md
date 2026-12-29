@@ -58,6 +58,8 @@ public/
     delivery-note.js      Lee el texto de un albarán de proveedor (modelo, RAM, almacenamiento, IMEIs y precio)
     labels.js             Etiquetas de precio del escaparate y la hoja A4 donde se imprimen
     memory-sizes.js       Casillas de RAM y almacenamiento con botones de medidas (Stock y Compras)
+    imei.js               Comprobar un IMEI (15 cifras y dígito de control) y campos IMEI para el lector de códigos
+    price-memory.js       Último precio de venta de cada modelo, para reutilizarlo
     movement-form.js      Formulario de venta/gasto
     charts.js             Gráficos SVG
     views/                Una pantalla por archivo
@@ -68,6 +70,7 @@ public/
       customers.js        Clientes
       quarter.js          Pestaña "Trimestre" del panel
       stock.js            Stock de móviles
+      stock-count.js      Recuento de stock con el lector o a mano
       purchases.js        Compras de segunda mano
       notices.js          Comunicados
       search.js           Buscar en todo
@@ -167,9 +170,12 @@ El esquema completo, comentado, está al principio de `src/db.js`.
 - Un número solo en RAM o almacenamiento se guarda con su unidad: «4» → «4 GB», y en almacenamiento «1» o «2» → «1 TB»/«2 TB» (`memorySize()` en `src/utils.js`; la pantalla hace lo mismo al salir de la casilla). Debajo de cada casilla hay botones con las medidas típicas (`public/js/memory-sizes.js`). Las mismas casillas están en la compra de segunda mano, que guarda la RAM y el almacenamiento en el contrato y en el móvil que pasa al stock.
 - *Etiquetas de otros productos* (portátiles, tablets, accesorios…) se escriben a mano con dos detalles libres y no se guardan.
 
-### Garantía por IMEI
+### Recuento, garantía, precios y lector de códigos
 
-- `GET /api/warranty?imei=` busca el IMEI en las líneas de tickets y facturas (sin anulados ni devoluciones), en las ventas del stock sin ticket y en las reparaciones recogidas. La duración se saca del texto de la garantía que se copió en la línea al vender («3 años», «3 meses», «15 días»), así que cambiar los textos en Ajustes no altera lo ya vendido. En *Buscar*, un IMEI completo muestra esta ficha arriba.
+- **Recuento de stock** (`#/stock/recuento`): se lee o escribe el IMEI de cada móvil de la tienda. El progreso se guarda en el navegador (`localStorage`, clave `stock-count`) hasta pulsar *Empezar de nuevo*. Lo que no está en el stock se apunta aparte, diciendo si consta como vendido; desde ahí se puede añadir al stock (`#/stock?nuevo=IMEI` abre la ventana con el IMEI puesto).
+- **Garantía por IMEI**: `GET /api/warranty?imei=` busca el IMEI en las líneas de tickets y facturas (sin anulados ni devoluciones), en las ventas del stock sin ticket y en las reparaciones recogidas. La duración se saca del texto de la garantía que se copió en la línea al vender («3 años», «3 meses», «15 días»), así que cambiar los textos en Ajustes no altera lo ya vendido. En *Buscar*, un IMEI completo muestra esta ficha arriba.
+- **Último precio de un modelo**: `GET /api/admin/stock/recent-prices` da el último precio de venta de cada marca, modelo y memoria. El navegador los compara sin colores ni espacios (`modelKey()` en `price-memory.js`), así un A17 negro y uno azul comparten precio. La app nunca calcula un precio: solo recuerda el que se puso.
+- **Lector de códigos de barras**: funciona como un teclado que escribe el número y pulsa Intro. En los campos IMEI (`attachImeiField()`), Intro pasa al campo siguiente en lugar de enviar el formulario, y un aviso dice si el número no es un IMEI (por ejemplo, el código de producto de la caja).
 
 ### Panel de casa
 

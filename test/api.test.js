@@ -833,3 +833,16 @@ test('the warranty of a phone is found by its IMEI, with the days it has left', 
   const after = (await admin('GET', `/api/warranty?imei=${imei}`)).data.sales;
   assert.equal(after.find(item => item.number === ticket.data.number).returned, true);
 });
+
+test('the last sale price of each model is offered to the admin', async () => {
+  const add = async (fields) => (await admin('POST', '/api/admin/stock', { cost: 50, ...fields })).data.id;
+  const old = await add({ brand: 'Pricey', model: 'Model Q BLUE', ram: '4 GB', storage: '128 GB', price: 150 });
+  const recent = await add({ brand: 'Pricey', model: 'Model Q BLACK', ram: '4 GB', storage: '128 GB', price: 139 });
+  const unpriced = await add({ brand: 'Pricey', model: 'Model Q GREEN', ram: '4 GB', storage: '128 GB' });
+  const prices = (await admin('GET', '/api/admin/stock/recent-prices')).data;
+  const mine = prices.filter(item => item.brand === 'Pricey');
+  assert.ok(mine.every(item => item.price != null));
+  assert.equal(mine[0].price, 139, 'the most recent one comes first');
+  assert.equal((await worker('GET', '/api/admin/stock/recent-prices')).status, 401);
+  for (const id of [old, recent, unpriced]) await admin('DELETE', `/api/admin/stock/${id}`);
+});

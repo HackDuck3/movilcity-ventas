@@ -94,6 +94,14 @@ route('PUT', '/api/admin/stock/:id', 'admin', ({ params, body }) => {
   return { ok: true };
 });
 
+// The last sale price of each model, newest first, so the admin can reuse it (prices follow the competition,
+// so the app never works one out). The browser matches models ignoring colour and spacing.
+route('GET', '/api/admin/stock/recent-prices', 'admin', () => all(`
+  SELECT brand, model, ram, storage, price, COALESCE(sold_on, purchased_on) AS date, MAX(id) AS id
+  FROM devices WHERE price IS NOT NULL
+  GROUP BY brand, model, ram, storage ORDER BY id DESC LIMIT 3000`)
+  .map(({ id, ...row }) => ({ ...row, price: euros(row.price) })));
+
 // The labels of these phones have just been printed.
 route('POST', '/api/stock/labels-printed', 'user', ({ body }) => {
   requireModule();

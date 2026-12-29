@@ -5,6 +5,9 @@ import {
 import { parseDeliveryNote, splitMemory } from '../delivery-note.js';
 import { printLabels } from '../labels.js';
 import { memoryFieldsHtml, attachMemoryFields } from '../memory-sizes.js';
+import { attachImeiField } from '../imei.js';
+import { stockCountView } from './stock-count.js';
+import { loadRecentPrices, forgetRecentPrices, lastPriceOf } from '../price-memory.js';
 
 const CONDITIONS = { new: 'Nuevo', used: 'Segunda mano' };
 // Warranty proposed on the ticket for each condition; names must match Settings → Tickets y facturas.
@@ -100,7 +103,8 @@ function saveSelection(selected) {
   try { localStorage.setItem(SELECTION_KEY, JSON.stringify([...selected])); } catch { /* storage unavailable */ }
 }
 
-export async function stockView(root) {
+export async function stockView(root, params, sub) {
+  if (sub === 'recuento') return stockCountView(root);
   let showSold = false;
   let stock = [];        // every phone in stock, loaded once and searched here, so typing is instant
   let devices = [];      // the ones on screen
@@ -112,6 +116,7 @@ export async function stockView(root) {
     <div class="page-head">
       <div><h1>Stock de móviles</h1><div class="sub">Al vender un móvil, el beneficio y el IMEI se rellenan solos</div></div>
       <span class="spacer"></span>
+      <a class="btn" href="#/stock/recuento">${icon('list')} Recuento</a>
       <button class="btn" data-other-labels>${icon('tag')} Etiquetas de otros productos</button>
       ${isAdmin() ? `
         <button class="btn" data-add-delivery-note>${icon('file')} Añadir albarán</button>
@@ -230,18 +235,22 @@ export async function stockView(root) {
     openMissingPricesDialog(missing, () => print(list));
   }
 
-  function openMissingPricesDialog(missing, afterSaving) {
+  async function openMissingPricesDialog(missing, afterSaving) {
+    const prices = await loadRecentPrices();
+    const last = (device) => lastPriceOf(prices, device);
     modal({
       title: 'Falta el precio de venta',
       body: `
-        <div class="notice" style="margin-bottom:12px">Estos móviles no tienen precio de venta. Ponlo para imprimir sus etiquetas; se guarda en el stock.</div>
+        <div class="notice" style="margin-bottom:12px">Estos móviles no tienen precio de venta. Ponlo para imprimir sus etiquetas; se guarda en el stock.
+          Si ya vendiste ese mismo modelo, aparece el último precio que le pusiste: cámbialo si quieres.</div>
         <table class="t">
           <thead><tr><th>Móvil</th><th>IMEI</th><th>Precio de venta (€)</th></tr></thead>
           <tbody>${missing.map(device => `
             <tr>
               <td><b>${esc(deviceName(device))}</b><div class="desc">${esc(deviceMemory(device).join(' · '))}</div></td>
               <td class="muted">${esc(device.imei || '—')}</td>
-              <td><input class="money" data-missing-price="${device.id}" inputmode="decimal" placeholder="0,00" style="width:110px"></td>
+              <td><input class="money" data-missing-price="${device.id}" inputmode="decimal" placeholder="0,00" style="width:110px" value="${last(device) ? moneyInput(last(device).price) : ''}">
+                ${last(device) ? `<div class="hint">último precio de este modelo</div>` : ''}</td>
             </tr>`).join('')}</tbody>
         </table>`,
       foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>Guardar e imprimir</button>`,
@@ -255,6 +264,7 @@ export async function stockView(root) {
             if (!saved) return;
             device.price = price;
           }
+          forgetRecentPrices();
           close();
           afterSaving();
           load();
@@ -315,21 +325,22 @@ export async function stockView(root) {
     });
   }
 
-  // `device` is null when adding.
-  function openDeviceDialog(device) {
-    const value = (field) => esc(device?.[field] ?? '');
-    const amount = (field) => (device?.[field] == null ? '' : moneyInput(device[field]));
+  // `device` is null when adding; `prefill` gives starting values for a new one (an IMEI found in a stock count).
+  function openDeviceDialog(device, prefill = {}) {
+    const source = device || prefill;
+    const value = (field) => esc(source[field] ?? '');
+    const amount = (field) => (source[field] == null ? '' : moneyInput(source[field]));
     modal({
       title: device ? `Editar ${deviceName(device)}` : 'Añadir móvil al stock',
       body: `
         <form data-device-form class="settings-grid">
           <label class="field">Marca<input type="text" name="brand" value="${value('brand')}"></label>
           <label class="field">Modelo<input type="text" name="model" value="${value('model')}" placeholder="ej. Galaxy A16"></label>
-          ${memoryFieldsHtml({ ram: device?.ram, storage: device?.storage })}
+          ${memoryFieldsHtml({ ram: source.ram, storage: source.storage })}
           <label class="field">IMEI<input type="text" name="imei" value="${value('imei')}" inputmode="numeric"></label>
           <label class="field">Estado
             <select name="condition">
-              ${Object.entries(CONDITIONS).map(([key, label]) => `<option value="${key}" ${device?.condition === key ? 'selected' : ''}>${label}</option>`).join('')}
+              ${Object.entries(CONDITIONS).map(([key, label]) => `<option value="${key}" ${source.condition === key ? 'selected' : ''}>${label}</option>`).join('')}
             </select>
           </label>
           <label class="field">Coste (€) <span class="hint">lo que te costó a ti</span>
@@ -337,6 +348,7 @@ export async function stockView(root) {
           </label>
           <label class="field">Precio de venta (€) <span class="hint">sale en la etiqueta</span>
             <input class="money" name="price" inputmode="decimal" placeholder="0,00" value="${amount('price')}">
+            <div class="hint" data-price-hint></div>
           </label>
           <label class="field">Fecha de compra<input type="date" name="purchased_on" value="${value('purchased_on') || today()}"></label>
           <label class="field">Notas <span class="hint">color, proveedor, desperfectos…</span><input type="text" name="notes" value="${value('notes')}"></label>
@@ -345,6 +357,29 @@ export async function stockView(root) {
       wide: true,
       onMount: (dialog, close) => {
         attachMemoryFields(dialog);
+        const form = dialog.querySelector('[data-device-form]');
+        attachImeiField(form.elements.imei);
+        // Under the price: the last one given to this same model, to reuse it with one tap.
+        const hint = dialog.querySelector('[data-price-hint]');
+        let prices = new Map();
+        const showPriceHint = () => {
+          const { brand, model, ram, storage, price } = form.elements;
+          const last = lastPriceOf(prices, { brand: brand.value, model: model.value, ram: ram.value, storage: storage.value });
+          if (!last) { hint.innerHTML = ''; return; }
+          const same = parseMoney(price.value) === last.price;
+          hint.innerHTML = `Último precio de este modelo: <b>${money(last.price)}</b> (${esc(fmtDate(last.date))})
+            ${same ? '' : `<button type="button" class="link-button" data-use-price>Usar</button>`}`;
+        };
+        const showPriceHintSoon = debounce(showPriceHint, 150);
+        form.addEventListener('input', showPriceHintSoon);
+        // The size buttons fill RAM and storage without typing.
+        form.addEventListener('click', (event) => { if (event.target.closest('[data-size]')) showPriceHintSoon(); });
+        on(dialog, 'click', '[data-use-price]', () => {
+          const last = lastPriceOf(prices, { brand: form.elements.brand.value, model: form.elements.model.value, ram: form.elements.ram.value, storage: form.elements.storage.value });
+          form.elements.price.value = moneyInput(last.price);
+          showPriceHint();
+        });
+        loadRecentPrices().then((loaded) => { prices = loaded; showPriceHint(); });
         dialog.querySelector('[data-ok]').onclick = async () => {
           const fields = dialog.querySelector('[data-device-form]').elements;
           const cost = parseMoney(fields.cost.value);
@@ -359,6 +394,7 @@ export async function stockView(root) {
             ? await tryApi(`/admin/stock/${device.id}`, { method: 'PUT', body })
             : await tryApi('/admin/stock', { method: 'POST', body });
           if (!saved) return;
+          forgetRecentPrices();
           toast('Móvil guardado', 'ok');
           close();
           load();
@@ -569,4 +605,10 @@ export async function stockView(root) {
   });
 
   await load();
+  // From the stock count: a phone found in the shop but missing in the app.
+  const newImei = params?.get('nuevo');
+  if (newImei && isAdmin()) {
+    history.replaceState(null, '', '#/stock');
+    openDeviceDialog(null, { imei: newImei, condition: 'new' });
+  }
 }

@@ -703,6 +703,7 @@ table.t tr.deleted td { opacity: .55; text-decoration: line-through; }
   .page-head > div:first-child { flex-basis: 100%; }
   .page-head > .spacer { display: none; }
   .page-head > .btn { flex: 1 1 auto; }
+  .page-head > .btn-icon { flex: none; }
   .seg { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
   .seg button { white-space: nowrap; flex: none; }
   .tabs { scrollbar-width: none; }
@@ -749,6 +750,21 @@ table.t tr.chosen td { background: color-mix(in srgb, var(--primary) 6%, transpa
   .selection-bar > span:first-child { flex-basis: 100%; }
   .selection-bar .btn { flex: 1 1 auto; }
 }
+
+/* A text button inside a hint, e.g. "Usar" next to the last price of a model */
+.link-button { border: 0; background: none; padding: 0 2px; color: var(--primary); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.imei-note:empty { display: none; }
+.imei-note { color: var(--accent, #b45309); }
+
+/* Stock count */
+.count-scan input[data-scan] { font-size: 20px; padding: 14px 16px; font-variant-numeric: tabular-nums; }
+.count-last { min-height: 22px; margin: 10px 2px 8px; font-weight: 600; }
+.count-last.ok { color: #15803d; }
+.count-last.bad { color: #dc2626; }
+.count-bar { height: 8px; border-radius: 6px; background: var(--surface-2); overflow: hidden; margin-bottom: 6px; }
+.count-bar span { display: block; height: 100%; background: #16a34a; transition: width .2s; }
+details.card > summary { list-style: none; }
+details.card > summary::-webkit-details-marker { display: none; }
 
 /* Warranty of an IMEI, at the top of Buscar */
 .warranty-line { padding: 10px 16px; border-top: 1px solid var(--grid); display: flex; flex-direction: column; gap: 4px; }
