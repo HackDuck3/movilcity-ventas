@@ -774,3 +774,4 @@ details.card > summary::-webkit-details-marker { display: none; }
 .warranty-state.ok { color: #15803d; }
 .warranty-state.bad { color: #dc2626; }
 .warranty-state.off { color: var(--text-3); }
+input.missing { border-color: #dc2626; background: color-mix(in srgb, #dc2626 8%, var(--surface)); }

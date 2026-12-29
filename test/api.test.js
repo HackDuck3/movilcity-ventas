@@ -846,3 +846,19 @@ test('the last sale price of each model is offered to the admin', async () => {
   assert.equal((await worker('GET', '/api/admin/stock/recent-prices')).status, 401);
   for (const id of [old, recent, unpriced]) await admin('DELETE', `/api/admin/stock/${id}`);
 });
+
+test('a delivery note gives each phone its cost and, when written, its sale price', async () => {
+  const { parseDeliveryNote } = await import('../public/js/delivery-note.js');
+  const read = (text) => parseDeliveryNote(text).map(row => [row.model, row.imei, row.cost, row.price]);
+  const two = ['351111111111111', '352222222222222'];
+  // A supplier's unit price and line total: the total is not a sale price.
+  assert.deepEqual(read(`2 SAMSUNG GALAXY A17 5G BLACK ${two.join(', ')}. 162€ 324€`).map(row => [row[2], row[3]]), [[162, null], [162, null]]);
+  // Without €, and a second amount that is not the total: cost and sale price.
+  assert.deepEqual(read(`Samsung Galaxy A18 4/128 ${two.join(' ')} 165 295`), two.map(imei => ['Galaxy A18', imei, 165, 295]));
+  // With words.
+  assert.deepEqual(read(`Samsung A18 ${two[0]} pvp 295€ coste 165€`), [['A18', two[0], 165, 295]]);
+  assert.deepEqual(read(`Redmi 14C ${two[0]}\ncompra 99 venta 149`), [['14C', two[0], 99, 149]]);
+  // The quantity that starts the next line is not a price of the previous one.
+  const lines = read(`Samsung A18 ${two[0]} 165 295\n2 Redmi 14C ${two[1]} 352333333333333 99 149`);
+  assert.deepEqual(lines.map(row => [row[0], row[2], row[3]]), [['A18', 165, 295], ['14C', 99, 149], ['14C', 99, 149]]);
+});

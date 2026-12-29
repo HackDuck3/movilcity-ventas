@@ -413,7 +413,9 @@ export async function stockView(root, params, sub) {
         <td><input type="text" data-field="ram" value="${esc(row.ram)}" style="width:70px"></td>
         <td><input type="text" data-field="storage" value="${esc(row.storage)}" style="width:80px"></td>
         <td><input type="text" data-field="imei" value="${esc(row.imei)}" inputmode="numeric" style="width:160px"></td>
-        <td><input type="text" data-field="cost" class="num" inputmode="decimal" value="${row.cost == null ? '' : moneyInput(row.cost)}" style="width:90px"></td>
+        <td><input type="text" data-field="cost" class="num ${row.cost == null || row.cost === '' ? 'missing' : ''}" inputmode="decimal" value="${row.cost == null ? '' : moneyInput(row.cost)}" style="width:90px"></td>
+        <td><input type="text" data-field="price" class="num" inputmode="decimal" value="${row.price == null ? '' : moneyInput(row.price)}" placeholder="—" style="width:90px">
+          ${row.priceFromMemory ? '<div class="hint">último precio</div>' : ''}</td>
         <td><button type="button" class="btn btn-ghost btn-icon" data-remove-row title="Quitar">${icon('trash')}</button></td>
       </tr>`;
 
@@ -423,9 +425,10 @@ export async function stockView(root, params, sub) {
       body: `
         <div class="notice" style="margin-bottom:12px">
           Pega el texto del albarán. Desde una foto: en el móvil mantén pulsado sobre el texto de la foto, elige <b>Copiar todo</b> y pégalo aquí.
-          También puedes escribirlo: modelo, IMEIs y precio por unidad con €.
+          También puedes escribirlo: <b>marca y modelo</b>, sus <b>IMEI</b> (15 cifras cada uno) y el <b>coste</b> por unidad.
+          Si añades un segundo precio, o escribes <b>pvp</b> delante, es el precio de venta. Si no, se propone el último que pusiste a ese modelo.
         </div>
-        <textarea data-note-text rows="6" placeholder="2 SAMSUNG GALAXY A17 5G BLACK 351158948517330, 351158948536520. 162€ 324€"></textarea>
+        <textarea data-note-text rows="6" placeholder="Samsung Galaxy A18 4/128 356938035643809 356938035643817 compra 165 pvp 295"></textarea>
         <div class="row" style="margin:10px 0"><button type="button" class="btn" data-read-note>Leer albarán</button><span class="muted" data-read-summary></span></div>
         <div class="table-wrap" data-note-rows></div>
         <form data-note-form class="settings-grid" style="margin-top:12px">
@@ -451,14 +454,23 @@ export async function stockView(root, params, sub) {
           find('[data-read-summary]').textContent = `${rows.length} móvil(es) · ${money(total)} en total. Revisa la tabla antes de añadir.`;
           find('[data-note-rows]').innerHTML = `
             <table class="t">
-              <thead><tr><th>Marca</th><th>Modelo</th><th>RAM</th><th>Almac.</th><th>IMEI</th><th>Coste (€)</th><th></th></tr></thead>
+              <thead><tr><th>Marca</th><th>Modelo</th><th>RAM</th><th>Almac.</th><th>IMEI</th><th>Coste (€)</th><th>PVP (€)</th><th></th></tr></thead>
               <tbody>${rows.map(rowHtml).join('')}</tbody>
             </table>`;
         }
 
-        on(dialog, 'click', '[data-read-note]', () => {
+        on(dialog, 'click', '[data-read-note]', async () => {
           rows = parseDeliveryNote(find('[data-note-text]').value);
-          if (!rows.length) toast('No he encontrado ningún IMEI (15 cifras) en el texto', 'err');
+          if (!rows.length) {
+            toast('No he encontrado ningún IMEI: cada uno tiene que tener 15 cifras seguidas', 'err');
+            find('[data-read-summary]').textContent = '';
+          }
+          // Without a written sale price, the last one given to the same model is proposed.
+          const prices = await loadRecentPrices();
+          for (const row of rows) {
+            const last = row.price == null ? lastPriceOf(prices, row) : null;
+            if (last) Object.assign(row, { price: last.price, priceFromMemory: true });
+          }
           renderRows();
         });
         on(dialog, 'input', '[data-field]', (input) => {
@@ -470,16 +482,23 @@ export async function stockView(root, params, sub) {
         });
         okButton.onclick = async () => {
           const common = find('[data-note-form]').elements;
-          const devices = rows.map(row => {
-            const cost = parseMoney(row.cost);
-            return {
-              brand: row.brand, model: row.model, ram: row.ram, storage: row.storage, imei: row.imei,
-              cost: Number.isFinite(cost) ? cost : null,
-              condition: common.condition.value, purchased_on: common.purchased_on.value, notes: common.notes.value,
-            };
-          });
+          const amount = (value) => {
+            const parsed = typeof value === 'number' ? value : parseMoney(value);
+            return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+          };
+          const withoutCost = rows.filter(row => amount(row.cost) == null);
+          if (withoutCost.length) {
+            renderRows();
+            return toast(`Falta el coste de ${withoutCost.length} móvil(es): escríbelo en la columna Coste`, 'err');
+          }
+          const devices = rows.map(row => ({
+            brand: row.brand, model: row.model, ram: row.ram, storage: row.storage, imei: row.imei,
+            cost: amount(row.cost), price: amount(row.price),
+            condition: common.condition.value, purchased_on: common.purchased_on.value, notes: common.notes.value,
+          }));
           const saved = await tryApi('/admin/stock/bulk', { method: 'POST', body: { devices } });
           if (!saved) return;
+          forgetRecentPrices();
           toast(`${saved.added} móvil(es) añadidos al stock`, 'ok');
           close();
           load();

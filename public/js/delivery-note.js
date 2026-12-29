@@ -2,7 +2,11 @@
 // The text can be typed, pasted from a PDF or copied from a photo (phones can copy text out of pictures).
 
 const IMEI_RUN = /(?:\b\d{15}\b[\s,.;=]*)+/g;
-const PRICE = /(\d{1,5}(?:[.,]\d{1,2})?)\s*€/g;
+// After the IMEIs: amounts (with or without €) and words saying which is which.
+const AMOUNT_TOKENS = /(\d{1,5}(?:[.,]\d{1,2})?)\s*(€|eur(?:os?)?\b)?|([a-záéíóúñ]+)/gi;
+const COST_WORDS = new Set(['compra', 'compro', 'coste', 'costo', 'cuesta']);
+const SALE_WORDS = new Set(['pvp', 'venta', 'vendo', 'vender']);
+const FILLER_WORDS = new Set(['precio', 'de', 'a', 'por', 'el', 'unidad', 'ud', 'uds', 'total']);
 const KNOWN_BRANDS = ['Samsung', 'Apple', 'iPhone', 'Xiaomi', 'Redmi', 'Poco', 'Realme', 'Oppo', 'Motorola', 'Huawei', 'Honor',
   'Nokia', 'TCL', 'ZTE', 'Vivo', 'OnePlus', 'Google', 'Alcatel', 'Blackview', 'Ulefone', 'Doogee', 'Infinix', 'Tecno'];
 
@@ -30,11 +34,49 @@ function splitBrandAndModel(description) {
   return { brand: brand || titleCase(words[0] || ''), ...splitMemory(words.slice(1).join(' ')) };
 }
 
-// The description of a line is the text before its IMEIs, without the prices and totals of the previous line.
+// The amounts written after a line's IMEIs, each with the role a word before it gives ('cost' or 'sale').
+// A bare number only counts when no word follows it, so "2 SAMSUNG…" starting the next line is a quantity.
+function amountsAfter(text) {
+  const amounts = [];
+  let role = null;
+  let pastOtherWords = false; // after a word such as a colour, only amounts with € are taken
+  const tokens = [...text.matchAll(AMOUNT_TOKENS)];
+  const isRoleWord = (token) => token?.[3] && (COST_WORDS.has(token[3].toLowerCase()) || SALE_WORDS.has(token[3].toLowerCase()));
+  for (const [index, token] of tokens.entries()) {
+    if (token[3]) {
+      const word = token[3].toLowerCase();
+      if (COST_WORDS.has(word)) role = 'cost';
+      else if (SALE_WORDS.has(word)) role = 'sale';
+      else if (!FILLER_WORDS.has(word)) pastOtherWords = true;
+      continue;
+    }
+    const hasEuro = !!token[2];
+    const next = tokens[index + 1];
+    const startsNextLine = !hasEuro && !role && next?.[3] && !isRoleWord(next);
+    if (!hasEuro && (pastOtherWords || startsNextLine)) continue;
+    amounts.push({ value: toNumber(token[1]), role });
+    role = null;
+  }
+  return amounts;
+}
+
+// The description of a line is the text before its IMEIs, without the prices of the previous line or a leading quantity.
 function cleanDescription(text) {
-  const afterLastPrice = text.split(/\d{1,5}(?:[.,]\d{1,2})?\s*€/).pop();
-  const lastLine = afterLastPrice.split('\n').map(line => line.trim()).filter(Boolean).pop() || '';
-  return lastLine.replace(/^\d{1,3}\s+(?=\D)/, '').replace(/[=:.\-\s]+$/, '').trim();
+  const lastLine = text.split('\n').map(line => line.trim()).filter(Boolean).pop() || '';
+  return lastLine
+    .replace(/^(?:(?:\d{1,5}(?:[.,]\d{1,2})?\s*€?|pvp|venta|compra|coste|costo|precio|de)\s+)+(?=\D)/i, '')
+    .replace(/[=:.\-\s]+$/, '').trim();
+}
+
+// Cost and sale price of a line. Without words, the first amount is the cost and a second one is the sale
+// price, unless it is the line total (cost × units) that suppliers print.
+function costAndPrice(amounts, units) {
+  const plain = amounts.filter(amount => !amount.role).map(amount => amount.value);
+  const cost = amounts.find(amount => amount.role === 'cost')?.value ?? plain.shift() ?? null;
+  const written = amounts.find(amount => amount.role === 'sale')?.value;
+  const second = plain[0];
+  const isTotal = second != null && cost != null && Math.abs(second - cost * units) < 0.01;
+  return { cost, price: written ?? (second != null && !isTotal ? second : null) };
 }
 
 // When text is copied from a photo the table often comes column by column: all descriptions and IMEIs first,
@@ -46,28 +88,34 @@ function pricesByPosition(prices, imeiCounts) {
 }
 
 /**
- * Returns one entry per IMEI found: [{ brand, model, ram, storage, imei, cost }].
- * A line is: description, then its IMEIs, then the unit price (the first amount in € after the IMEIs).
+ * Returns one entry per IMEI found: [{ brand, model, ram, storage, imei, cost, price }].
+ * A line is: description, then its IMEIs, then the unit cost and, optionally, the sale price
+ * ("165€ 295€", "165 295", "compra 165 venta 295", "coste 165 pvp 295"). price is null when not written.
  */
 export function parseDeliveryNote(text) {
   const runs = [...text.matchAll(IMEI_RUN)];
   const lines = runs.map((run, index) => {
     const previousEnd = index === 0 ? 0 : runs[index - 1].index + runs[index - 1][0].length;
     const nextStart = index + 1 < runs.length ? runs[index + 1].index : text.length;
-    const pricesAfter = [...text.slice(run.index + run[0].length, nextStart).matchAll(PRICE)].map(match => toNumber(match[1]));
+    const imeis = run[0].match(/\d{15}/g);
+    const amounts = amountsAfter(text.slice(run.index + run[0].length, nextStart));
     return {
       ...splitBrandAndModel(cleanDescription(text.slice(previousEnd, run.index))),
-      imeis: run[0].match(/\d{15}/g),
-      pricesAfter,
+      imeis,
+      amounts,
+      ...costAndPrice(amounts, imeis.length),
     };
   });
 
-  const everyLineHasItsPrice = lines.every(line => line.pricesAfter.length);
-  const trailingPrices = lines.length ? lines[lines.length - 1].pricesAfter : [];
-  const costs = everyLineHasItsPrice
-    ? lines.map(line => line.pricesAfter[0])
-    : pricesByPosition(trailingPrices, lines.map(line => line.imeis.length));
+  // Prices copied column by column from a photo all come after the last line.
+  if (!lines.every(line => line.amounts.length)) {
+    const trailing = lines.length ? lines[lines.length - 1].amounts.map(amount => amount.value) : [];
+    pricesByPosition(trailing, lines.map(line => line.imeis.length)).forEach((cost, index) => {
+      Object.assign(lines[index], { cost, price: null });
+    });
+  }
 
-  return lines.flatMap((line, index) =>
-    line.imeis.map(imei => ({ brand: line.brand, model: line.model, ram: line.ram, storage: line.storage, imei, cost: costs[index] })));
+  return lines.flatMap(line => line.imeis.map(imei => ({
+    brand: line.brand, model: line.model, ram: line.ram, storage: line.storage, imei, cost: line.cost, price: line.price,
+  })));
 }
