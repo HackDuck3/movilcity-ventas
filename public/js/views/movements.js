@@ -1,6 +1,6 @@
 // Full list of movements (admin only): filter, fix, delete, restore and export.
 import {
-  api, state, esc, icon, money, chip, fmtDate, fmtTime, today, toast, confirmDialog, modal, debounce, on, tryApi,
+  api, state, esc, icon, money, chip, fmtDate, fmtTime, today, toast, confirmDialog, modal, debounce, latestRequest, on, tryApi,
 } from '../core.js';
 import { mountMovementForm } from '../movement-form.js';
 
@@ -150,10 +150,12 @@ export async function movementsView(root, params) {
     return query.toString();
   }
 
+  const nextRequest = latestRequest();
   async function load() {
+    const isCurrent = nextRequest();
     root.querySelector('[data-export]').href = `/api/admin/export.csv?from=${filters.from}&to=${filters.to}`;
     const loaded = await tryApi(`/admin/movements?${queryString()}`);
-    if (!loaded) return;
+    if (!loaded || !isCurrent()) return;
     movements = loaded;
     root.querySelector('[data-summary]').innerHTML = summaryHtml(movements);
     root.querySelector('[data-list]').innerHTML = movementsTable(movements);

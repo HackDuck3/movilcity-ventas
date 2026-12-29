@@ -1,5 +1,5 @@
 // Shop documents (admin only): contracts, supplier invoices, taxes, insurance...
-import { api, state, esc, icon, toast, modal, confirmDialog, debounce, fmtDate, on, tryApi } from '../core.js';
+import { api, state, esc, icon, toast, modal, confirmDialog, debounce, latestRequest, fmtDate, on, tryApi } from '../core.js';
 
 const DEFAULT_FOLDER = 'General';
 const KB = 1024;
@@ -124,14 +124,16 @@ export async function filesView(root, params) {
   uploadFolderInput.value = selectedFolder || suggestedFolders[0] || DEFAULT_FOLDER;
   const uploadFolder = () => uploadFolderInput.value.trim() || DEFAULT_FOLDER;
 
+  const nextRequest = latestRequest();
   async function load() {
+    const isCurrent = nextRequest();
     const query = new URLSearchParams();
     if (selectedFolder) query.set('folder', selectedFolder);
     const search = find('[data-search]').value.trim();
     if (search) query.set('q', search);
 
     const loaded = await tryApi(`/admin/files?${query}`);
-    if (!loaded) return;
+    if (!loaded || !isCurrent()) return;
     listing = loaded;
     renderFolders();
     find('[data-list]').innerHTML = filesTable(listing.files, !!selectedFolder);

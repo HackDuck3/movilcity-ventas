@@ -38,13 +38,15 @@ function dateRange(query) {
 // `whole` columns (numbers, phones, IMEIs), so a number in a name does not match inside an IMEI.
 function searchFilter(text, { words = [], whole = [] }) {
   const typed = String(text).trim();
-  const terms = typed.split(/\s+/).filter(Boolean).slice(0, 8);
+  const terms = typed.split(/[\s/+]+/).filter(Boolean).slice(0, 8);
   const inAny = (columns) => `(${columns.map(column => `${column} LIKE ?`).join(' OR ')})`;
+  // A word may also be found with the spaces of a column removed: "iphone13" in "iPhone 13", "128gb" in "128 GB".
+  const inAnyWithoutSpaces = (columns) => `(${columns.map(column => `${column} LIKE ? OR REPLACE(${column}, ' ', '') LIKE ?`).join(' OR ')})`;
   const parts = [];
   const values = [];
   if (words.length && terms.length) {
-    parts.push(`(${terms.map(() => inAny(words)).join(' AND ')})`);
-    for (const term of terms) values.push(...words.map(() => `%${term}%`));
+    parts.push(`(${terms.map(() => inAnyWithoutSpaces(words)).join(' AND ')})`);
+    for (const term of terms) values.push(...words.flatMap(() => [`%${term}%`, `%${term}%`]));
   }
   if (whole.length) {
     parts.push(inAny(whole));

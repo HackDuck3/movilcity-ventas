@@ -51,6 +51,9 @@ export const fmtTime = (dt) => String(dt || '').slice(11, 16);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const chip = (name, color) => `<span class="chip" style="--c:${esc(color || '#64748b')}">${esc(name || '—')}</span>`;
 export const debounce = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+// For search boxes: each call to the returned function starts a request and gives back a check that
+// stays true only until a newer request starts, so a slow answer never replaces a newer one.
+export const latestRequest = () => { let last = 0; return () => { const mine = ++last; return () => mine === last; }; };
 
 // ---- Icons (inline SVG paths)
 const P = {

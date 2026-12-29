@@ -1,6 +1,6 @@
 // Repair receipts: the slip the customer keeps while the shop has their device.
 import {
-  api, state, esc, icon, money, fmtDate, toast, isAdmin, can, parseMoney, asksPaymentMethod, paymentOptions, paymentChosen, moneyInput, confirmDialog, modal, debounce, on, redrawOnResize, reloadView, tryApi,
+  api, state, esc, icon, money, fmtDate, toast, isAdmin, can, parseMoney, asksPaymentMethod, paymentOptions, paymentChosen, moneyInput, confirmDialog, modal, debounce, latestRequest, on, redrawOnResize, reloadView, tryApi,
 } from '../core.js';
 import { repairReceipt, repairSheet, DEVICE_TYPES, deviceTypeOf } from '../repair-receipt.js';
 import { printDocument } from '../invoice.js';
@@ -105,13 +105,15 @@ async function renderList(root) {
       </div>`;
   }
 
+  const nextRequest = latestRequest();
   async function load() {
+    const isCurrent = nextRequest();
     root.querySelectorAll('[data-status]').forEach(button => button.classList.toggle('on', button.dataset.status === status));
     const query = new URLSearchParams();
     if (status) query.set('status', status);
     if (search.value.trim()) query.set('q', search.value.trim());
     const repairs = await tryApi(`/repairs?${query}`);
-    if (repairs) root.querySelector('[data-list]').innerHTML = repairsTable(repairs);
+    if (repairs && isCurrent()) root.querySelector('[data-list]').innerHTML = repairsTable(repairs);
   }
 
   on(root, 'click', '[data-status]', (button, event) => {

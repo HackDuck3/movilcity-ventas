@@ -1,5 +1,5 @@
 // Customers: the list, and each customer's details with everything they have bought and had repaired.
-import { api, state, esc, icon, money, fmtDate, toast, isAdmin, can, confirmDialog, debounce, on, reloadView, tryApi } from '../core.js';
+import { api, state, esc, icon, money, fmtDate, toast, isAdmin, can, confirmDialog, debounce, latestRequest, on, reloadView, tryApi } from '../core.js';
 
 const SECTION = '#/clientes';
 const REPAIR_STAGES = { pending: 'En reparación', ready: 'Lista para recoger', collected: 'Recogida' };
@@ -44,9 +44,11 @@ async function renderList(root, params) {
     <div class="card"><div class="table-wrap" data-list><div class="empty">Cargando…</div></div></div>`;
 
   const search = root.querySelector('[data-search]');
+  const nextRequest = latestRequest();
   async function load() {
+    const isCurrent = nextRequest();
     const customers = await tryApi(`/customers?q=${encodeURIComponent(search.value.trim())}`);
-    if (customers) root.querySelector('[data-list]').innerHTML = customersTable(customers);
+    if (customers && isCurrent()) root.querySelector('[data-list]').innerHTML = customersTable(customers);
   }
   search.addEventListener('input', debounce(load, 300));
   on(root, 'click', '[data-id]', (row) => { location.hash = `${SECTION}/${row.dataset.id}`; });

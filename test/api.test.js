@@ -354,6 +354,8 @@ test('searching for brand and model together finds the phone', async () => {
   const found = async (q) => (await admin('GET', `/api/stock?q=${encodeURIComponent(q)}`)).data.map(device => device.imei);
   assert.deepEqual(await found('Samsung Galaxy A18'), ['351300000000018']);
   assert.deepEqual(await found('galaxy samsung a18'), ['351300000000018']);
+  assert.deepEqual(await found('galaxya18'), ['351300000000018']);
+  assert.deepEqual(await found('redmi 14c/verde'), ['861313131313131']);
   assert.deepEqual(await found('861313131313131'), ['861313131313131']);
   // A number in the name is not found inside another phone's IMEI.
   assert.deepEqual(await found('Redmi 13'), []);

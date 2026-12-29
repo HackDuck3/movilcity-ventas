@@ -1,7 +1,7 @@
 // Tickets (simplified invoices) and full invoices: two sections, each with its own number series.
 import {
   api, state, esc, icon, money, fmtDate, today, toast, isAdmin, parseMoney, moneyInput,
-  confirmDialog, modal, can, debounce, on, redrawOnResize, reloadView, tryApi, asksPaymentMethod, paymentOptions, paymentChosen,
+  confirmDialog, modal, can, debounce, latestRequest, on, redrawOnResize, reloadView, tryApi, asksPaymentMethod, paymentOptions, paymentChosen,
 } from '../core.js';
 import { attachCustomerPicker } from '../customer-picker.js';
 import { invoiceA4, ticket80, printDocument } from '../invoice.js';
@@ -105,10 +105,12 @@ async function renderList(root, params, kind) {
     <div class="card"><div class="table-wrap" data-list><div class="empty">Cargando…</div></div></div>`;
 
   const search = root.querySelector('[data-search]');
+  const nextRequest = latestRequest();
   async function load() {
+    const isCurrent = nextRequest();
     const query = search.value.trim();
     const invoices = await tryApi(`/invoices?kind=${kind}${query ? `&q=${encodeURIComponent(query)}` : ''}`);
-    if (invoices) root.querySelector('[data-list]').innerHTML = invoicesTable(invoices, kind);
+    if (invoices && isCurrent()) root.querySelector('[data-list]').innerHTML = invoicesTable(invoices, kind);
   }
 
   search.addEventListener('input', debounce(load, 300));

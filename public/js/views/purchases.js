@@ -1,6 +1,6 @@
 // Used phones bought from private sellers: contract, optional stock entry and expense, and the photo of the seller's ID.
 import {
-  api, state, esc, icon, money, fmtDate, today, toast, isAdmin, parseMoney, confirmDialog, debounce, on, redrawOnResize, reloadView, tryApi, paymentOptions, paymentChosen,
+  api, state, esc, icon, money, fmtDate, today, toast, isAdmin, parseMoney, confirmDialog, debounce, latestRequest, on, redrawOnResize, reloadView, tryApi, paymentOptions, paymentChosen,
 } from '../core.js';
 import { purchaseContract } from '../purchase-contract.js';
 import { printDocument } from '../invoice.js';
@@ -80,10 +80,12 @@ async function renderList(root) {
     <div class="card"><div class="table-wrap" data-list><div class="empty">Cargando…</div></div></div>`;
 
   const search = root.querySelector('[data-search]');
+  const nextRequest = latestRequest();
   async function load() {
+    const isCurrent = nextRequest();
     const query = search.value.trim();
     const purchases = await tryApi(`/purchases${query ? `?q=${encodeURIComponent(query)}` : ''}`);
-    if (purchases) root.querySelector('[data-list]').innerHTML = purchasesTable(purchases);
+    if (purchases && isCurrent()) root.querySelector('[data-list]').innerHTML = purchasesTable(purchases);
   }
   search.addEventListener('input', debounce(load, 300));
   on(root, 'click', '[data-id]', (row) => { location.hash = `${SECTION}/${row.dataset.id}`; });
