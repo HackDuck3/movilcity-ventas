@@ -33,6 +33,7 @@ src/
     stock.js              Stock de móviles
     purchases.js          Compras de móviles de segunda mano a particulares
     search.js             Buscador general
+    warranty.js           Todo lo que se sabe de un IMEI: ventas con la garantía que les queda, reparaciones, stock y compra
     stats.js              Cifras del panel del dueño
     panel.js              Cifras del día y del negocio para el panel de casa, de solo lectura y con clave
     quarter.js            Resumen trimestral para la gestoría y sus CSV (todo, o solo facturas)
@@ -165,6 +166,10 @@ El esquema completo, comentado, está al principio de `src/db.js`.
 - La RAM y el almacenamiento son columnas de `devices` (`ram`, `storage`). `splitMemory()` de `delivery-note.js` los separa del modelo al leer un albarán y, para los móviles guardados antes, al imprimir su etiqueta (sin cambiar lo guardado).
 - Un número solo en RAM o almacenamiento se guarda con su unidad: «4» → «4 GB», y en almacenamiento «1» o «2» → «1 TB»/«2 TB» (`memorySize()` en `src/utils.js`; la pantalla hace lo mismo al salir de la casilla). Debajo de cada casilla hay botones con las medidas típicas (`public/js/memory-sizes.js`). Las mismas casillas están en la compra de segunda mano, que guarda la RAM y el almacenamiento en el contrato y en el móvil que pasa al stock.
 - *Etiquetas de otros productos* (portátiles, tablets, accesorios…) se escriben a mano con dos detalles libres y no se guardan.
+
+### Garantía por IMEI
+
+- `GET /api/warranty?imei=` busca el IMEI en las líneas de tickets y facturas (sin anulados ni devoluciones), en las ventas del stock sin ticket y en las reparaciones recogidas. La duración se saca del texto de la garantía que se copió en la línea al vender («3 años», «3 meses», «15 días»), así que cambiar los textos en Ajustes no altera lo ya vendido. En *Buscar*, un IMEI completo muestra esta ficha arriba.
 
 ### Panel de casa
 

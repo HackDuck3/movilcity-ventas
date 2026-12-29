@@ -28,7 +28,7 @@ Se instala en un servidor propio (Umbrel, Docker o una Raspberry Pi) y se usa de
 | **Clientes** | Se guardan solos al hacer una factura o una reparación. Al escribir un nombre o un teléfono se rellenan sus datos, y su ficha reúne todo lo que ha comprado y reparado. |
 | **Stock** | Alta de cada móvil con su IMEI, su coste, su RAM y su almacenamiento. Al venderlo, el beneficio se calcula solo. Etiquetas de precio a color para el escaparate, de todos los móviles a la vez, de uno solo o de otros productos, en una hoja A4 para recortar. |
 | **Compras** | Compra de móviles usados a particulares, con contrato para firmar, foto del documento de identidad y registro exportable. |
-| **Buscar** | Una sola caja para tickets, facturas, reparaciones, stock, compras y movimientos. |
+| **Buscar** | Una sola caja para tickets, facturas, reparaciones, stock, compras y movimientos. Con un IMEI completo muestra su garantía: cuándo se vendió y cuánto le queda. |
 | **Panel** | Ventas, beneficio y gastos por día, mes o año, comparados con el periodo anterior, y un resumen trimestral para la gestoría, que también saca solo las facturas completas (sin las simplificadas) en un PDF o en un listado CSV. Solo para administradores. |
 | **Movimientos** | Historial completo: filtrar, corregir, recuperar borrados y exportar a CSV. |
 | **Comunicados** | Políticas, tarifas y avisos de la tienda: se escriben una vez, con títulos, listas y tablas, y se imprimen con el diseño de los demás documentos. |

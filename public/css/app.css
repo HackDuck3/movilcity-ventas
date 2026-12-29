@@ -749,3 +749,12 @@ table.t tr.chosen td { background: color-mix(in srgb, var(--primary) 6%, transpa
   .selection-bar > span:first-child { flex-basis: 100%; }
   .selection-bar .btn { flex: 1 1 auto; }
 }
+
+/* Warranty of an IMEI, at the top of Buscar */
+.warranty-line { padding: 10px 16px; border-top: 1px solid var(--grid); display: flex; flex-direction: column; gap: 4px; }
+.warranty-line.clickable { cursor: pointer; }
+.warranty-line.clickable:hover { background: var(--surface-2); }
+.warranty-state { font-weight: 650; }
+.warranty-state.ok { color: #15803d; }
+.warranty-state.bad { color: #dc2626; }
+.warranty-state.off { color: var(--text-3); }

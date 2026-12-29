@@ -11,6 +11,7 @@ require('./routes/stock');
 require('./routes/purchases');
 require('./routes/notices');
 require('./routes/search');
+require('./routes/warranty');
 require('./routes/stats');
 require('./routes/panel');
 require('./routes/quarter');

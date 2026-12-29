@@ -803,3 +803,33 @@ test('printed labels are remembered until the price or the name changes', async 
 
   for (const id of [first, second]) await admin('DELETE', `/api/admin/stock/${id}`);
 });
+
+test('the warranty of a phone is found by its IMEI, with the days it has left', async () => {
+  const imei = '356938035643809';
+  await admin('PUT', '/api/admin/settings/invoice', {
+    warranties: [{ name: 'Producto nuevo', text: 'Garantía legal de 3 años desde la entrega.' }, { name: 'Corta', text: 'Garantía de 3 meses.' }],
+  });
+  assert.equal((await admin('GET', '/api/warranty?imei=12')).status, 400);
+  assert.deepEqual((await admin('GET', `/api/warranty?imei=${imei}`)).data.sales, []);
+
+  const ticket = await admin('POST', '/api/invoices', {
+    kind: 'ticket', payment_method: 'Efectivo',
+    items: [{ description: 'Movil Warranty Phone', detail: `IMEI ${imei}`, price: 120, warranty: 'Producto nuevo' }, { description: 'Funda', price: 10 }],
+  });
+  const { data } = await admin('GET', `/api/warranty?imei=${imei}`);
+  assert.equal(data.sales.length, 1);
+  const sale = data.sales[0];
+  assert.deepEqual([sale.number, sale.description, sale.warranty, sale.returned], [ticket.data.number, 'Movil Warranty Phone', 'Producto nuevo', false]);
+  assert.equal(sale.ends_on.slice(0, 4), String(Number(sale.date.slice(0, 4)) + 3));
+  assert.ok(sale.days_left > 1000);
+  const short = await admin('POST', '/api/invoices', {
+    kind: 'ticket', payment_method: 'Efectivo', items: [{ description: 'Repaired', detail: `IMEI ${imei}`, price: 30, warranty: 'Corta' }],
+  });
+  const repaired = (await admin('GET', `/api/warranty?imei=${imei}`)).data.sales.find(item => item.number === short.data.number);
+  assert.ok(repaired.days_left >= 88 && repaired.days_left <= 93, String(repaired.days_left));
+
+  const refund = await admin('POST', `/api/invoices/${ticket.data.id}/refund`, { items: [{ line: 0, qty: 1 }] });
+  assert.equal(refund.status, 200, JSON.stringify(refund.data));
+  const after = (await admin('GET', `/api/warranty?imei=${imei}`)).data.sales;
+  assert.equal(after.find(item => item.number === ticket.data.number).returned, true);
+});
