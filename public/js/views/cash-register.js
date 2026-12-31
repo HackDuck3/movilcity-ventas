@@ -1,8 +1,9 @@
 // Daily cash register: the worker's main screen.
 import {
   api, state, esc, icon, money, chip, fmtTime, fmtDateLong, addDays, today, isAdmin, can, perms,
-  toast, confirmDialog, modal, on, tryApi,
+  toast, confirmDialog, modal, on, tryApi, paymentLabel,
 } from '../core.js';
+import { renderClosing } from '../closing.js';
 import { mountMovementForm } from '../movement-form.js';
 
 // Link to the ticket/invoice editor with the sale already filled in.
@@ -72,7 +73,7 @@ function movementsTable(movements, isSale) {
       </td>
       <td class="r num m-amount"><b>${money(movement.amount)}</b></td>
       ${showProfit ? `<td class="r num" data-m="Beneficio">${money(movement.profit)}</td>` : ''}
-      <td class="muted">${esc(movement.payment_method || '')}</td>
+      <td class="muted">${esc(paymentLabel(movement))}</td>
       ${isAdmin() ? `<td class="muted">${esc(movement.user || '')}</td>` : ''}
       <td class="m-actions"><div class="row-actions">
         ${showDocuments ? documentButtons(movement) : ''}
@@ -119,6 +120,8 @@ export async function cashRegisterView(root, params) {
         <button class="btn btn-sm" data-today>Hoy</button>
       </div>
     </div>
+    <div data-closing></div>
+    <div data-closing-notice></div>
     <div data-repairs-notice></div>
     <div class="kpis" data-kpis></div>
     <div class="big-actions">
@@ -157,6 +160,7 @@ export async function cashRegisterView(root, params) {
     find('[data-expenses]').innerHTML = movementsTable(day.expenses, false);
     find('[data-sales-count]').textContent = `(${day.sales.length})`;
     find('[data-expenses-count]').textContent = `(${day.expenses.length})`;
+    renderClosing({ card: find('[data-closing]'), notice: find('[data-closing-notice]'), date, onChange: load });
   }
 
   function showDate(newDate) {

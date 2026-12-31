@@ -215,6 +215,12 @@ const DEFAULT_SETTINGS = {
     next_number: 1,
     terms: PURCHASE_TERMS,
   },
+  // Closing the till at night.
+  closing: {
+    people: [],      // names offered in "¿Quién cierra?"; the shop computers may share one account
+    tolerance: 10,   // euros; coins are not counted, so a smaller difference still counts as balanced
+    float_text: '',  // reminder of the float left in the drawers, e.g. "100 € en una caja y 95 € en la otra"
+  },
   // Price labels for the shop window, printed on A4 and cut out. Sizes are in millimetres.
   labels: {
     template: 'band',

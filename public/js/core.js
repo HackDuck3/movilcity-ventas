@@ -88,6 +88,7 @@ const P = {
   swap: '<path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
   wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
   check: '<path d="M20 6L9 17l-5-5"/>',
+  wallet: '<path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><path d="M16 14h.01"/>',
   tag: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><path d="M7 7h.01"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
@@ -165,6 +166,31 @@ export function paymentOptions(selected = '') {
   return `<option value="">Elige cómo paga…</option>` + state.settings.sales.payment_methods
     .map(method => `<option ${method === selected ? 'selected' : ''}>${esc(method)}</option>`).join('');
 }
+
+// Expenses paid in cash say where the money came from: the till or the saved cash.
+// Each choice has a key, so a button or <option> can carry it; readPaymentChoice() turns it back into fields.
+export const isCashMethod = (method) => /efectivo/i.test(method || '');
+export function expensePaymentChoices() {
+  return state.settings.sales.payment_methods.flatMap((method) => (isCashMethod(method)
+    ? [
+      { key: `${method}|drawer`, label: `${method} del cajón`, payment_method: method, cash_source: 'drawer' },
+      { key: `${method}|jar`, label: `${method} guardado`, payment_method: method, cash_source: 'jar' },
+    ]
+    : [{ key: method, label: method, payment_method: method, cash_source: null }]));
+}
+export const expensePaymentKey = (movement) => (isCashMethod(movement.payment_method)
+  ? `${movement.payment_method}|${movement.cash_source || 'drawer'}` : movement.payment_method || '');
+export const readPaymentChoice = (key) => {
+  const choice = expensePaymentChoices().find(candidate => candidate.key === key);
+  return choice ? { payment_method: choice.payment_method, cash_source: choice.cash_source } : { payment_method: key, cash_source: null };
+};
+export function expensePaymentOptions(selectedKey = '') {
+  return `<option value="">¿Cómo se paga?</option>` + expensePaymentChoices()
+    .map(choice => `<option value="${esc(choice.key)}" ${choice.key === selectedKey ? 'selected' : ''}>${esc(choice.label)}</option>`).join('');
+}
+// How a movement's payment reads in a list: "Efectivo guardado" for expenses paid from the saved cash.
+export const paymentLabel = (movement) => (movement.type === 'expense' && movement.cash_source === 'jar' && isCashMethod(movement.payment_method)
+  ? `${movement.payment_method} guardado` : movement.payment_method || '');
 
 // False (after telling the user) when the payment method is asked for and the select is still empty.
 export function paymentChosen(select) {

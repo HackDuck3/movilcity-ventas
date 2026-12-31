@@ -4,6 +4,7 @@ const { routes, HttpError } = require('./http');
 require('./routes/session');
 require('./routes/categories');
 require('./routes/movements');
+require('./routes/cash');
 require('./routes/invoices');
 require('./routes/repairs');
 require('./routes/customers');

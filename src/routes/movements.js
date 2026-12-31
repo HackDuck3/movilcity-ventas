@@ -13,6 +13,8 @@ const MOVEMENT_SELECT = `
   LEFT JOIN users u ON u.id = m.user_id`;
 
 const isAdmin = (user) => user.role === 'admin';
+// The cash payment method is the one called "Efectivo" (whatever else the shop names its methods).
+const isCash = (method) => /efectivo/i.test(method || '');
 
 // Workers may only fix their own entries, and only for a few minutes after creating them.
 function canEdit(movement, user, permissions) {
@@ -31,7 +33,7 @@ function toResponse(movement, user, permissions) {
     id: movement.id, type: movement.type, date: movement.date,
     category_id: movement.category_id, category: movement.category_name, color: movement.category_color,
     description: movement.description, amount: euros(movement.amount), profit: euros(movement.profit),
-    payment_method: movement.payment_method, user_id: movement.user_id, user: movement.user_name,
+    payment_method: movement.payment_method, cash_source: movement.cash_source || null, user_id: movement.user_id, user: movement.user_name,
     invoice_id: movement.invoice_id, created_at: movement.created_at, deleted_at: movement.deleted_at || null,
     can_edit: canEdit(movement, user, permissions),
   };
@@ -117,7 +119,13 @@ function validateMovement(body, user, existing) {
   const hadNoMethod = existing && !existing.payment_method;
   if (paymentMethodRequired() && !paymentMethod && !hadNoMethod) fail(400, 'Elige la forma de pago (efectivo, tarjeta…)');
 
-  return { type, category_id: category.id, amount, profit, description, date, payment_method: paymentMethod };
+  // An expense in cash says where the money came from: the till (by default) or the saved cash.
+  let cashSource = null;
+  if (type === 'expense' && (isCash(paymentMethod) || !paymentMethod)) {
+    cashSource = body.cash_source === 'jar' ? 'jar' : 'drawer';
+  }
+
+  return { type, category_id: category.id, amount, profit, description, date, payment_method: paymentMethod, cash_source: cashSource };
 }
 
 function findEditable(id, user, deniedMessage) {
@@ -129,18 +137,18 @@ function findEditable(id, user, deniedMessage) {
 
 route('POST', '/api/movements', 'user', ({ user, body }) => {
   const m = validateMovement(body, user);
-  const { id } = run(`INSERT INTO movements (type, date, category_id, description, amount, profit, payment_method, user_id)
-                      VALUES (?,?,?,?,?,?,?,?)`,
-    m.type, m.date, m.category_id, m.description, m.amount, m.profit, m.payment_method, user.id);
+  const { id } = run(`INSERT INTO movements (type, date, category_id, description, amount, profit, payment_method, cash_source, user_id)
+                      VALUES (?,?,?,?,?,?,?,?,?)`,
+    m.type, m.date, m.category_id, m.description, m.amount, m.profit, m.payment_method, m.cash_source, user.id);
   return { ok: true, id };
 });
 
 route('PUT', '/api/movements/:id', 'user', ({ user, body, params }) => {
   const existing = findEditable(params.id, user, 'Ya no puedes modificar este apunte. Pide al administrador que lo corrija.');
   const m = validateMovement(body, user, existing);
-  run(`UPDATE movements SET date=?, category_id=?, description=?, amount=?, profit=?, payment_method=?,
+  run(`UPDATE movements SET date=?, category_id=?, description=?, amount=?, profit=?, payment_method=?, cash_source=?,
        updated_at=datetime('now','localtime'), updated_by=? WHERE id=?`,
-    m.date, m.category_id, m.description, m.amount, m.profit, m.payment_method, user.id, existing.id);
+    m.date, m.category_id, m.description, m.amount, m.profit, m.payment_method, m.cash_source, user.id, existing.id);
   return { ok: true };
 });
 
@@ -186,11 +194,11 @@ route('POST', '/api/admin/movements/:id/restore', 'admin', ({ params }) => {
 // Records a movement on behalf of another feature (repairs, stock, purchases) and returns its id.
 function recordMovement(type, fields, user) {
   const m = validateMovement({ ...fields, type }, user);
-  return run(`INSERT INTO movements (type, date, category_id, description, amount, profit, payment_method, user_id)
-              VALUES (?,?,?,?,?,?,?,?)`,
-    type, m.date, m.category_id, m.description, m.amount, m.profit, m.payment_method, user.id).id;
+  return run(`INSERT INTO movements (type, date, category_id, description, amount, profit, payment_method, cash_source, user_id)
+              VALUES (?,?,?,?,?,?,?,?,?)`,
+    type, m.date, m.category_id, m.description, m.amount, m.profit, m.payment_method, m.cash_source, user.id).id;
 }
 const recordSale = (sale, user) => recordMovement('sale', sale, user);
 const recordExpense = (expense, user) => recordMovement('expense', expense, user);
 
-module.exports = { MOVEMENT_SELECT, validateMovement, recordSale, recordExpense, paymentMethodRequired };
+module.exports = { MOVEMENT_SELECT, validateMovement, recordSale, recordExpense, paymentMethodRequired, isCash };

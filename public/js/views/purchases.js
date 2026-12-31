@@ -1,6 +1,6 @@
 // Used phones bought from private sellers: contract, optional stock entry and expense, and the photo of the seller's ID.
 import {
-  api, state, esc, icon, money, fmtDate, today, toast, isAdmin, parseMoney, confirmDialog, debounce, latestRequest, on, redrawOnResize, reloadView, tryApi, paymentOptions, paymentChosen,
+  api, state, esc, icon, money, fmtDate, today, toast, isAdmin, parseMoney, confirmDialog, debounce, latestRequest, on, redrawOnResize, reloadView, tryApi, expensePaymentOptions, readPaymentChoice, paymentChosen,
 } from '../core.js';
 import { purchaseContract } from '../purchase-contract.js';
 import { printDocument } from '../invoice.js';
@@ -208,7 +208,7 @@ function renderEditor(root) {
         <div class="settings-grid">
           <label class="field">Precio pagado (€)<input class="money" name="price" inputmode="decimal" placeholder="0,00"></label>
           <label class="field">Forma de pago
-            <select name="payment_method">${paymentOptions()}</select>
+            <select name="payment_method">${expensePaymentOptions()}</select>
           </label>
           ${modules.stock ? `
             <label class="check wide"><input type="checkbox" name="add_to_stock" checked>
@@ -243,7 +243,7 @@ function renderEditor(root) {
       brand: fields.brand.value, model: fields.model.value, ram: fields.ram.value, storage: fields.storage.value,
       imei: fields.imei.value, condition: fields.condition.value,
       price: Number.isFinite(price) ? price : null,
-      payment_method: fields.payment_method.value,
+      ...readPaymentChoice(fields.payment_method.value),
       add_to_stock: !!fields.add_to_stock?.checked,
       expense_category_id: fields.register_expense.checked ? Number(fields.expense_category.value) : undefined,
     };

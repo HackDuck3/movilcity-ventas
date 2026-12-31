@@ -98,7 +98,7 @@ route('POST', '/api/purchases', 'user', ({ user, body }) => {
     }
     const movementId = body.expense_category_id
       ? recordExpense({
-        category_id: body.expense_category_id, amount: euros(f.price), payment_method: f.payment_method,
+        category_id: body.expense_category_id, amount: euros(f.price), payment_method: f.payment_method, cash_source: body.cash_source,
         description: `Compra ${number} · ${device} IMEI ${f.imei}`, date,
       }, user)
       : null;

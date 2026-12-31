@@ -13,6 +13,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'movilcity-test-'));
 let server;
 
+
 function client() {
   let cookie = '';
   return async function request(method, url, body, headers = {}) {
@@ -590,6 +591,15 @@ test('workers are limited by permissions', async () => {
   assert.equal((await worker('POST', '/api/admin/notices', { title: 'x' })).status, 403);
   assert.equal((await worker('GET', '/api/admin/purchases/1/id-document')).status, 403);
   assert.equal((await worker('POST', '/api/stock/labels-printed', { ids: [] })).status, 200);
+  const workerExpense = (await worker('GET', '/api/categories')).data.find(c => c.kind === 'expense');
+  assert.equal((await worker('GET', '/api/admin/cash-account')).status, 403);
+  assert.equal((await worker('GET', '/api/closing')).status, 200, 'the worker account can close the till');
+  await admin('PUT', '/api/admin/settings/permissions', { worker_add_expenses: true });
+  const jarExpense = await worker('POST', '/api/movements', { type: 'expense', category_id: workerExpense.id, amount: 1, payment_method: 'Efectivo', cash_source: 'jar' });
+  assert.equal(jarExpense.status, 200, 'anyone can pay an expense with the saved cash');
+  assert.equal((await admin('GET', '/api/day')).data.expenses.find(e => e.id === jarExpense.data.id).cash_source, 'jar');
+  assert.equal((await admin('DELETE', `/api/movements/${jarExpense.data.id}`)).status, 200);
+  await admin('PUT', '/api/admin/settings/permissions', { worker_add_expenses: false });
 
   // The part cost shows the margin, and a sale with a ticket is fixed once the customer has the paper.
   const repair = (await worker('GET', '/api/repairs')).data.find(r => r.model === 'Phone');
@@ -861,4 +871,44 @@ test('a delivery note gives each phone its cost and, when written, its sale pric
   // The quantity that starts the next line is not a price of the previous one.
   const lines = read(`Samsung A18 ${two[0]} 165 295\n2 Redmi 14C ${two[1]} 352333333333333 99 149`);
   assert.deepEqual(lines.map(row => [row[0], row[2], row[3]]), [['A18', 165, 295], ['14C', 99, 149], ['14C', 99, 149]]);
+});
+
+test('closing the till compares the notes taken with the cash of the day', async () => {
+  const today = (await admin('GET', '/api/me')).data.today;
+  const sale = (await admin('GET', '/api/categories')).data.find(c => c.kind === 'sale');
+  const expense = (await admin('GET', '/api/categories')).data.find(c => c.kind === 'expense' && c.expense_type === 'operating');
+  const before = (await admin('GET', `/api/closing?date=${today}`)).data;
+  assert.equal(before.closing, null);
+  assert.deepEqual(before.unclosed, [], 'no warnings before the first closing ever');
+
+  await admin('POST', '/api/movements', { type: 'sale', category_id: sale.id, amount: 100, profit: 40, payment_method: 'Efectivo' });
+  await admin('POST', '/api/movements', { type: 'sale', category_id: sale.id, amount: 50, profit: 20, payment_method: 'Tarjeta' });
+  await admin('POST', '/api/movements', { type: 'expense', category_id: expense.id, amount: 20, payment_method: 'Efectivo', cash_source: 'drawer' });
+  const fromJar = await admin('POST', '/api/movements', { type: 'expense', category_id: expense.id, amount: 30, payment_method: 'Efectivo', cash_source: 'jar' });
+  const day = (await admin('GET', `/api/closing?date=${today}`)).data;
+  assert.equal(Math.round((day.expected - before.expected) * 100), 8000, 'cash sales minus drawer expenses; card and saved cash do not count');
+
+  assert.equal((await admin('POST', '/api/closing', { date: today, closed_by: '', taken: 10 })).status, 400);
+  const closed = await admin('POST', '/api/closing', { date: today, closed_by: 'Owner', taken: day.expected - 4, notes: 'coins' });
+  assert.equal(closed.status, 200, JSON.stringify(closed.data));
+  assert.equal((await admin('POST', '/api/closing', { date: today, closed_by: 'Owner', taken: 1 })).status, 400, 'one closing per day');
+  const after = (await admin('GET', `/api/closing?date=${today}`)).data.closing;
+  assert.deepEqual([after.closed_by, after.difference], ['Owner', -4]);
+
+  // The saved cash: the closing goes in, the expense paid from it goes out, a bank deposit goes out.
+  const account = async () => (await admin('GET', '/api/admin/cash-account')).data;
+  const start = await account();
+  assert.ok(start.entries.some(entry => entry.kind === 'closing' && entry.amount === after.taken));
+  assert.ok(start.entries.some(entry => entry.kind === 'expense' && entry.movement_id === fromJar.data.id && entry.amount === -30));
+  await admin('POST', '/api/admin/cash-account', { kind: 'deposit', amount: 25, concept: 'Banco' });
+  assert.equal(Math.round(((await account()).balance - start.balance) * 100), -2500);
+  await admin('POST', '/api/admin/cash-account', { kind: 'adjustment', balance: 1000 });
+  assert.equal((await account()).balance, 1000);
+  const deposit = (await account()).entries.find(entry => entry.kind === 'deposit');
+  await admin('DELETE', `/api/admin/cash-account/${deposit.id}`);
+  assert.equal((await account()).balance, 1025);
+
+  // Only an admin deletes a closing.
+  await admin('DELETE', `/api/admin/closing/${after.id}`);
+  assert.equal((await admin('GET', `/api/closing?date=${today}`)).data.closing, null);
 });

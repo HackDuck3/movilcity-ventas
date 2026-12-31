@@ -1,6 +1,6 @@
 // Full list of movements (admin only): filter, fix, delete, restore and export.
 import {
-  api, state, esc, icon, money, chip, fmtDate, fmtTime, today, toast, confirmDialog, modal, debounce, latestRequest, on, tryApi,
+  api, state, esc, icon, money, chip, fmtDate, fmtTime, today, toast, confirmDialog, modal, debounce, latestRequest, on, tryApi, paymentLabel,
 } from '../core.js';
 import { mountMovementForm } from '../movement-form.js';
 
@@ -39,7 +39,7 @@ function movementRow(movement) {
       </td>
       <td class="r num m-amount"><b>${money(movement.amount)}</b></td>
       <td class="r num" ${movement.type === 'sale' ? 'data-m="Beneficio"' : ''}>${movement.type === 'sale' ? money(movement.profit) : ''}</td>
-      <td class="muted">${esc(movement.payment_method || '')}</td>
+      <td class="muted">${esc(paymentLabel(movement))}</td>
       <td class="muted">${esc(movement.user || '')}${deletedNote}</td>
       <td class="m-actions">${actionsCell(movement)}</td>
     </tr>`;

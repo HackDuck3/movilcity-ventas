@@ -27,6 +27,7 @@ src/
     session.js            Estado, primera instalación, login, logout, mi contraseña
     categories.js         Productos y motivos de gasto
     movements.js          Caja del día, ventas y gastos
+    cash.js               Cierre de caja y efectivo guardado
     invoices.js           Tickets, facturas y devoluciones
     repairs.js            Resguardos de reparación
     customers.js          Clientes: listado, ficha con historial y búsqueda para el autocompletado
@@ -57,6 +58,7 @@ public/
     purchase-contract.js  Contrato imprimible de compra de segunda mano (dos copias A4)
     delivery-note.js      Lee el texto de un albarán de proveedor (modelo, RAM, almacenamiento, IMEIs y precio)
     labels.js             Etiquetas de precio del escaparate y la hoja A4 donde se imprimen
+    closing.js            Barra y ventana del cierre de caja (en Caja)
     memory-sizes.js       Casillas de RAM y almacenamiento con botones de medidas (Stock y Compras)
     imei.js               Comprobar un IMEI (15 cifras y dígito de control) y campos IMEI para el lector de códigos
     price-memory.js       Último precio de venta de cada modelo, para reutilizarlo
@@ -64,6 +66,7 @@ public/
     charts.js             Gráficos SVG
     views/                Una pantalla por archivo
       cash-register.js    Caja
+      saved-cash.js       Efectivo guardado
       dashboard.js        Panel
       invoices.js         Tickets y facturas (listado, detalle y editor)
       repairs.js          Reparaciones (listado, detalle y editor)
@@ -177,6 +180,14 @@ El esquema completo, comentado, está al principio de `src/db.js`.
 - **Garantía por IMEI**: `GET /api/warranty?imei=` busca el IMEI en las líneas de tickets y facturas (sin anulados ni devoluciones), en las ventas del stock sin ticket y en las reparaciones recogidas. La duración se saca del texto de la garantía que se copió en la línea al vender («3 años», «3 meses», «15 días»), así que cambiar los textos en Ajustes no altera lo ya vendido. En *Buscar*, un IMEI completo muestra esta ficha arriba.
 - **Último precio de un modelo**: `GET /api/admin/stock/recent-prices` da el último precio de venta de cada marca, modelo y memoria. El navegador los compara sin colores ni espacios (`modelKey()` en `price-memory.js`), así un A17 negro y uno azul comparten precio. La app nunca calcula un precio: solo recuerda el que se puso.
 - **Lector de códigos de barras**: funciona como un teclado que escribe el número y pulsa Intro. En los campos IMEI (`attachImeiField()`), Intro pasa al campo siguiente en lugar de enviar el formulario, y un aviso dice si el número no es un IMEI (por ejemplo, el código de producto de la caja).
+
+### Cierre de caja y efectivo guardado
+
+- **Un cierre al día para toda la tienda** (`cash_closings`, único por fecha). Se cuentan solo billetes, ya sin el fondo que se queda en los cajones, así que lo que se escribe es lo que se lleva. Se compara con `cashOfDay()`: ventas en efectivo (o sin forma de pago) menos gastos en efectivo **del cajón**. Una diferencia dentro de `closing.tolerance` cuenta como que cuadra, porque las monedas no se cuentan.
+- La cuenta del trabajador puede cerrar la caja de hoy; quién cierra se elige de `closing.people`, porque varias personas comparten esa cuenta. Solo un administrador corrige o borra un cierre, y al corregirlo se recalcula lo esperado.
+- El aviso de días sin cerrar solo mira los días con ventas desde el primer cierre hecho en la app.
+- Los gastos en efectivo guardan de dónde sale el dinero (`movements.cash_source`: `drawer` o `jar`). En el navegador se eligen con `expensePaymentChoices()` de `core.js`: «Efectivo del cajón» o «Efectivo guardado». Cualquiera puede elegir las dos, porque los pedidos grandes se pagan con el dinero guardado; la cuenta de «Efectivo guardado» sí es solo para administradores.
+- **Efectivo guardado** (`GET /api/admin/cash-account`) se calcula al leerlo: cierres (+), gastos pagados con efectivo guardado (−) y los apuntes a mano de `cash_entries` (ingreso en el banco, sacar, meter, ajuste al contar). Así nunca se desincroniza con la caja.
 
 ### Panel de casa
 

@@ -9,7 +9,7 @@ const TAB_GROUPS = [
   { title: 'Negocio', tabs: [['tienda', 'Tienda'], ['apariencia', 'Apariencia'], ['modulos', 'Módulos']] },
   { title: 'Catálogo', tabs: [['productos', 'Productos'], ['gastos', 'Motivos de gasto']] },
   { title: 'Equipo', tabs: [['usuarios', 'Usuarios'], ['permisos', 'Permisos']] },
-  { title: 'Mostrador', tabs: [['ventas', 'Ventas'], ['facturas', 'Tickets y facturas'], ['reparaciones', 'Reparaciones'], ['compras', 'Compras'], ['etiquetas', 'Etiquetas']] },
+  { title: 'Mostrador', tabs: [['ventas', 'Ventas'], ['cierre', 'Cierre de caja'], ['facturas', 'Tickets y facturas'], ['reparaciones', 'Reparaciones'], ['compras', 'Compras'], ['etiquetas', 'Etiquetas']] },
   { title: 'Datos', tabs: [['archivos', 'Archivos'], ['datos', 'Datos y copias']] },
 ];
 const DEFAULT_TAB = 'tienda';
@@ -153,6 +153,20 @@ const SCHEMAS = {
         title: 'Descripción',
         fields: [
           { name: 'require_description_over', type: 'number', label: 'Obligatoria a partir de (€)', hint: 'Ej.: 100 obliga a anotar modelo o IMEI al vender un móvil. 0 = nunca' },
+        ],
+      },
+    ],
+  },
+  cierre: {
+    key: 'closing',
+    intro: 'Al cerrar la caja se cuentan solo los billetes, ya sin el fondo que se queda en los cajones. La app lo compara con el efectivo del día (ventas en efectivo menos gastos pagados del cajón) y lo que os lleváis se suma a Efectivo guardado.',
+    sections: [
+      {
+        title: 'Cierre',
+        fields: [
+          { name: 'people', type: 'list', label: 'Quién puede cerrar', hint: 'Un nombre por línea. Salen en el desplegable «¿Quién cierra?», también en la cuenta del trabajador', wide: true },
+          { name: 'tolerance', type: 'number', label: 'Margen por las monedas (€)', hint: 'Una diferencia menor cuenta como que cuadra, porque las monedas no se cuentan' },
+          { name: 'float_text', type: 'text', label: 'Fondo que se deja', hint: 'Se recuerda antes de contar. Ej.: 100 € en una caja y 95 € en la otra' },
         ],
       },
     ],

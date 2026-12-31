@@ -1,5 +1,8 @@
 // Sale / expense form, used in the cash register and when editing from Movements.
-import { api, state, esc, icon, toast, parseMoney, moneyInput, money, can, isAdmin, today, on, asksPaymentMethod as paymentAsked } from './core.js';
+import {
+  api, state, esc, icon, toast, parseMoney, moneyInput, money, can, isAdmin, today, on, asksPaymentMethod as paymentAsked,
+  expensePaymentChoices, expensePaymentKey, readPaymentChoice,
+} from './core.js';
 
 const MAX_SUGGESTIONS = 8;
 
@@ -43,7 +46,8 @@ export function mountMovementForm(container, options) {
     category.kind === type && (category.active || (isEditing && category.id === movement.category_id)));
 
   let selectedCategoryId = isEditing ? movement.category_id : null;
-  let paymentMethod = isEditing ? movement.payment_method : ''; // chosen every time, never assumed
+  // Chosen every time, never assumed. For expenses it is a choice key that also says where the cash came from.
+  let paymentMethod = isEditing ? (isSale ? movement.payment_method : expensePaymentKey(movement)) : '';
   let lastEditedField = 'profit';
   let showsAll = false;
 
@@ -60,8 +64,11 @@ export function mountMovementForm(container, options) {
       <input class="money" name="${name}" inputmode="decimal" placeholder="0,00" value="${value}">
     </label>`;
 
-  const paymentButtons = salesConfig.payment_methods.map(method =>
-    `<button type="button" data-method="${esc(method)}" class="${method === paymentMethod ? 'on' : ''}">${esc(method)}</button>`).join('');
+  const paymentChoices = isSale
+    ? salesConfig.payment_methods.map(method => ({ key: method, label: method }))
+    : expensePaymentChoices();
+  const paymentButtons = paymentChoices.map(choice =>
+    `<button type="button" data-method="${esc(choice.key)}" class="${choice.key === paymentMethod ? 'on' : ''}">${esc(choice.label)}</button>`).join('');
 
   container.innerHTML = `
     <div class="entry ${type}">
@@ -209,6 +216,7 @@ export function mountMovementForm(container, options) {
       description: field('description').value,
       payment_method: asksPaymentMethod ? paymentMethod : '',
     };
+    if (!isSale) Object.assign(body, asksPaymentMethod ? readPaymentChoice(paymentMethod) : { cash_source: 'drawer' });
     if (field('date')) body.date = field('date').value;
     if (!isSale) return body;
 

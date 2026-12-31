@@ -79,6 +79,7 @@ CREATE TABLE IF NOT EXISTS movements (
   amount         INTEGER NOT NULL,
   profit         INTEGER NOT NULL DEFAULT 0,
   payment_method TEXT NOT NULL DEFAULT '',
+  cash_source    TEXT, -- expenses paid in cash: 'drawer' (the till) or 'jar' (the saved cash)
   user_id        INTEGER REFERENCES users(id),
   invoice_id     INTEGER REFERENCES invoices(id),
   invoice_line   INTEGER, -- which line of that document this sale is, when each line was recorded on its own
@@ -221,6 +222,32 @@ CREATE TABLE IF NOT EXISTS purchases (
   voided         INTEGER NOT NULL DEFAULT 0
 );
 
+-- One till closing a day for the whole shop: the notes taken (the float already left in the drawers)
+-- against the cash the day should have brought. What is taken goes into the saved cash.
+CREATE TABLE IF NOT EXISTS cash_closings (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  date       TEXT NOT NULL UNIQUE,
+  closed_by  TEXT NOT NULL,
+  taken      INTEGER NOT NULL,
+  expected   INTEGER NOT NULL,
+  counted    TEXT NOT NULL DEFAULT '{}', -- notes by value, when counted one by one
+  notes      TEXT NOT NULL DEFAULT '',
+  user_id    INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at TEXT
+);
+
+-- Saved cash: entries typed by hand. Closings and expenses paid from it are added when it is read.
+CREATE TABLE IF NOT EXISTS cash_entries (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  date       TEXT NOT NULL,
+  kind       TEXT NOT NULL CHECK (kind IN ('deposit','withdrawal','income','adjustment')),
+  amount     INTEGER NOT NULL, -- signed: what goes out is negative
+  concept    TEXT NOT NULL DEFAULT '',
+  user_id    INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
 -- Notices the shop writes and prints: policies, price lists, announcements.
 CREATE TABLE IF NOT EXISTS notices (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -281,6 +308,7 @@ function migrate() {
   allowPersonalExpenses();
 
   if (!hasColumn('invoices', 'replaces_id')) db.exec('ALTER TABLE invoices ADD COLUMN replaces_id INTEGER');
+  if (!hasColumn('movements', 'cash_source')) db.exec('ALTER TABLE movements ADD COLUMN cash_source TEXT');
   if (!hasColumn('invoices', 'show_vat')) db.exec('ALTER TABLE invoices ADD COLUMN show_vat INTEGER');
   for (const column of ['customer_postcode', 'customer_city', 'customer_province']) {
     if (!hasColumn('invoices', column)) db.exec(`ALTER TABLE invoices ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);

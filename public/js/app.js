@@ -3,6 +3,7 @@ import { api, state, esc, icon, toast, modal, applyAppearance, isAdmin, can, on 
 import { cashRegisterView } from './views/cash-register.js';
 import { dashboardView } from './views/dashboard.js';
 import { movementsView } from './views/movements.js';
+import { savedCashView } from './views/saved-cash.js';
 import { ticketsView, invoicesView } from './views/invoices.js';
 import { repairsView } from './views/repairs.js';
 import { stockView } from './views/stock.js';
@@ -31,6 +32,7 @@ const ROUTES = [
   { segment: 'compras', view: purchasesView, access: 'purchases', icon: 'swap', label: 'Compras', group: 'Móviles' },
   { segment: 'panel', view: dashboardView, access: 'admin', icon: 'chart', label: 'Panel', group: 'Gestión' },
   { segment: 'movimientos', view: movementsView, access: 'admin', icon: 'list', label: 'Movimientos', group: 'Gestión' },
+  { segment: 'efectivo', view: savedCashView, access: 'admin', icon: 'wallet', label: 'Efectivo guardado', group: 'Gestión' },
   { segment: 'comunicados', view: noticesView, access: 'notices', icon: 'file', label: 'Comunicados', group: 'Gestión' },
   { segment: 'archivos', view: filesView, access: 'files', icon: 'folder', label: 'Archivos', group: 'Gestión' },
   { segment: 'ajustes', view: settingsView, access: 'admin', icon: 'settings', label: 'Ajustes', group: 'Gestión' },
