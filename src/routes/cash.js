@@ -25,16 +25,24 @@ function cashOfDay(date) {
   return { sales, expenses, expected: sales - expenses };
 }
 
-function closingResponse(closing) {
+// The expected cash gives the expenses away (cash sales are on the Caja screen), so workers who may not
+// see every expense close blind: they only type what they take.
+const seesExpectedCash = (user) => {
+  const permissions = getSetting('permissions');
+  return isAdmin(user) || (permissions.worker_see_daily_sales && permissions.worker_see_daily_expenses);
+};
+
+function closingResponse(closing, user) {
   if (!closing) return null;
-  const tolerance = Number(getSetting('closing').tolerance) || 0;
-  const difference = closing.taken - closing.expected;
-  return {
+  const response = {
     id: closing.id, date: closing.date, closed_by: closing.closed_by, notes: closing.notes,
     counted: JSON.parse(closing.counted || '{}'), user: closing.user_name || '', created_at: closing.created_at,
-    taken: euros(closing.taken), expected: euros(closing.expected), difference: euros(difference),
-    balanced: Math.abs(difference) <= tolerance * 100,
+    taken: euros(closing.taken),
   };
+  if (!seesExpectedCash(user)) return response;
+  const tolerance = Number(getSetting('closing').tolerance) || 0;
+  const difference = closing.taken - closing.expected;
+  return { ...response, expected: euros(closing.expected), difference: euros(difference), balanced: Math.abs(difference) <= tolerance * 100 };
 }
 
 const findClosing = (where, value) => get(`SELECT c.*, u.name AS user_name FROM cash_closings c
@@ -68,7 +76,7 @@ route('GET', '/api/closing', 'user', ({ user, query }) => {
   const date = closingDate(user, query.date);
   const settings = getSetting('closing');
   const cash = cashOfDay(date);
-  const canSeeCash = isAdmin(user) || getSetting('permissions').worker_see_daily_sales;
+  const canSeeCash = seesExpectedCash(user);
   // Recent days with sales but no closing, so a forgotten one is noticed. Only from the first closing on:
   // before the shop started closing in the app, every day would look forgotten.
   const firstClosing = get('SELECT MIN(date) AS date FROM cash_closings').date;
@@ -79,7 +87,7 @@ route('GET', '/api/closing', 'user', ({ user, query }) => {
                         ORDER BY m.date DESC`, from, addDays(date, -1)).map(row => row.date);
   return {
     date,
-    closing: closingResponse(findClosing('c.date = ?', date)),
+    closing: closingResponse(findClosing('c.date = ?', date), user),
     expected: canSeeCash ? euros(cash.expected) : undefined,
     cash_sales: canSeeCash ? euros(cash.sales) : undefined,
     cash_expenses: canSeeCash ? euros(cash.expenses) : undefined,
@@ -96,17 +104,17 @@ route('POST', '/api/closing', 'user', ({ user, body }) => {
     date, f.closedBy, f.taken, cashOfDay(date).expected, f.counted, f.notes, user.id);
   const closing = findClosing('c.id = ?', id);
   closingEvents.emit('closed', closing);
-  return closingResponse(closing);
+  return closingResponse(closing, user);
 });
 
 // The expected cash is worked out again: sales or expenses of that day may have been corrected since.
-route('PUT', '/api/admin/closing/:id', 'admin', ({ params, body }) => {
+route('PUT', '/api/admin/closing/:id', 'admin', ({ user, params, body }) => {
   const closing = findClosing('c.id = ?', Number(params.id));
   if (!closing) fail(404, 'Cierre no encontrado');
   const f = closingFields(body);
   run(`UPDATE cash_closings SET closed_by=?, taken=?, expected=?, counted=?, notes=?, updated_at=datetime('now','localtime') WHERE id=?`,
     f.closedBy, f.taken, cashOfDay(closing.date).expected, f.counted, f.notes, closing.id);
-  return closingResponse(findClosing('c.id = ?', closing.id));
+  return closingResponse(findClosing('c.id = ?', closing.id), user);
 });
 
 route('DELETE', '/api/admin/closing/:id', 'admin', ({ params }) => {

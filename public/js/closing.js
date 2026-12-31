@@ -26,7 +26,7 @@ export async function renderClosing({ card, notice, date, onChange }) {
     <div class="closing-bar closed">
       <div class="closing-text">
         <b>${icon('check')} Caja cerrada</b> por ${esc(closing.closed_by)} a las ${esc(fmtTime(closing.created_at))}
-        · se llevó <b>${money(closing.taken)}</b> de ${money(closing.expected)} · ${differenceText(closing.difference, info.tolerance)}
+        · se llevó <b>${money(closing.taken)}</b>${closing.expected === undefined ? '' : ` de ${money(closing.expected)} · ${differenceText(closing.difference, info.tolerance)}`}
         ${closing.notes ? `<span class="muted">· ${esc(closing.notes)}</span>` : ''}
       </div>
       ${isAdmin() ? `

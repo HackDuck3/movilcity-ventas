@@ -617,7 +617,13 @@ test('workers are limited by permissions', async () => {
   assert.equal((await worker('POST', '/api/stock/labels-printed', { ids: [] })).status, 200);
   const workerExpense = (await worker('GET', '/api/categories')).data.find(c => c.kind === 'expense');
   assert.equal((await worker('GET', '/api/admin/cash-account')).status, 403);
-  assert.equal((await worker('GET', '/api/closing')).status, 200, 'the worker account can close the till');
+  const blindClosing = await worker('GET', '/api/closing');
+  assert.equal(blindClosing.status, 200, 'the worker account can close the till');
+  assert.equal(blindClosing.data.expected, undefined, 'without seeing every expense, the worker closes blind');
+  assert.equal(blindClosing.data.cash_expenses, undefined);
+  await admin('PUT', '/api/admin/settings/permissions', { worker_see_daily_expenses: true });
+  assert.equal(typeof (await worker('GET', '/api/closing')).data.expected, 'number');
+  await admin('PUT', '/api/admin/settings/permissions', { worker_see_daily_expenses: false });
   await admin('PUT', '/api/admin/settings/permissions', { worker_add_expenses: true });
   const jarExpense = await worker('POST', '/api/movements', { type: 'expense', category_id: workerExpense.id, amount: 1, payment_method: 'Efectivo', cash_source: 'jar' });
   assert.equal(jarExpense.status, 200, 'anyone can pay an expense with the saved cash');
