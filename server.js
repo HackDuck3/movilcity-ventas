@@ -11,6 +11,7 @@ const zlib = require('node:zlib');
 const { backup } = require('./src/db');
 const { routes, HttpError } = require('./src/api');
 const auth = require('./src/auth');
+const telegram = require('./src/routes/telegram');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -227,5 +228,6 @@ function dailyBackup() {
 }
 dailyBackup();
 setInterval(dailyBackup, BACKUP_CHECK_INTERVAL).unref();
+telegram.startReminders();
 
 for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => server.close(() => process.exit(0)));

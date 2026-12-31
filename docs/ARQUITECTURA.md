@@ -37,6 +37,7 @@ src/
     warranty.js           Todo lo que se sabe de un IMEI: ventas con la garantía que les queda, reparaciones, stock y compra
     stats.js              Cifras del panel del dueño
     panel.js              Cifras del día y del negocio para el panel de casa, de solo lectura y con clave
+    telegram.js           Resumen del cierre y aviso de caja sin cerrar por Telegram
     quarter.js            Resumen trimestral para la gestoría y sus CSV (todo, o solo facturas)
     settings.js           Guardar ajustes (con validación)
     users.js              Usuarios
@@ -59,6 +60,7 @@ public/
     delivery-note.js      Lee el texto de un albarán de proveedor (modelo, RAM, almacenamiento, IMEIs y precio)
     labels.js             Etiquetas de precio del escaparate y la hoja A4 donde se imprimen
     closing.js            Barra y ventana del cierre de caja (en Caja)
+    telegram-settings.js  Pestaña de Ajustes para conectar el bot de Telegram
     memory-sizes.js       Casillas de RAM y almacenamiento con botones de medidas (Stock y Compras)
     imei.js               Comprobar un IMEI (15 cifras y dígito de control) y campos IMEI para el lector de códigos
     price-memory.js       Último precio de venta de cada modelo, para reutilizarlo
@@ -188,6 +190,14 @@ El esquema completo, comentado, está al principio de `src/db.js`.
 - El aviso de días sin cerrar solo mira los días con ventas desde el primer cierre hecho en la app.
 - Los gastos en efectivo guardan de dónde sale el dinero (`movements.cash_source`: `drawer` o `jar`). En el navegador se eligen con `expensePaymentChoices()` de `core.js`: «Efectivo del cajón» o «Efectivo guardado». Cualquiera puede elegir las dos, porque los pedidos grandes se pagan con el dinero guardado; la cuenta de «Efectivo guardado» sí es solo para administradores.
 - **Efectivo guardado** (`GET /api/admin/cash-account`) se calcula al leerlo: cierres (+), gastos pagados con efectivo guardado (−) y los apuntes a mano de `cash_entries` (ingreso en el banco, sacar, meter, ajuste al contar). Así nunca se desincroniza con la caja.
+
+### Avisos por Telegram
+
+- `routes/telegram.js` manda dos mensajes al Telegram del dueño: el resumen del día al cerrar la caja (escucha el evento `closed` de `closingEvents`, en `cash.js`) y un aviso si a la hora elegida (22:30 por defecto) hay ventas hoy y nadie ha cerrado. El aviso se comprueba cada minuto y sale una sola vez al día.
+- Solo van totales: quién cerró, lo que se llevó frente a lo esperado, ventas por forma de pago, beneficio, gastos, el mismo día de la semana pasada, el saldo de Efectivo guardado y las reparaciones listas. Nunca clientes, teléfonos ni IMEI.
+- El token del bot y el chat se guardan en la fila `secret:telegram` de `settings`, fuera de los ajustes normales, que recibe cualquier usuario. El token nunca vuelve al navegador.
+- Para conectarlo: se pega el token de BotFather (se comprueba con `getMe`), se escribe al bot desde el móvil y «Ya le he escrito» toma el último chat privado de `getUpdates`.
+- Las pruebas no tocan Telegram: `TELEGRAM_API_URL` apunta a un servidor falso y `TELEGRAM_CHECK_INTERVAL_MS` acorta la espera del aviso.
 
 ### Panel de casa
 

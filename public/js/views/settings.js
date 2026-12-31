@@ -2,6 +2,7 @@
 import {
   api, state, esc, icon, toast, modal, applyAppearance, moneyInput, parseMoney, today, confirmDialog, on, reloadView, tryApi,
 } from '../core.js';
+import { renderTelegram } from '../telegram-settings.js';
 import { LABEL_TEMPLATES, LABEL_FONTS, labelStyle, labelHtml, labelsPerPage } from '../labels.js';
 
 // The settings menu. A tab is either a form generated from SCHEMAS or one of the custom screens in CUSTOM_TABS.
@@ -9,7 +10,7 @@ const TAB_GROUPS = [
   { title: 'Negocio', tabs: [['tienda', 'Tienda'], ['apariencia', 'Apariencia'], ['modulos', 'Módulos']] },
   { title: 'Catálogo', tabs: [['productos', 'Productos'], ['gastos', 'Motivos de gasto']] },
   { title: 'Equipo', tabs: [['usuarios', 'Usuarios'], ['permisos', 'Permisos']] },
-  { title: 'Mostrador', tabs: [['ventas', 'Ventas'], ['cierre', 'Cierre de caja'], ['facturas', 'Tickets y facturas'], ['reparaciones', 'Reparaciones'], ['compras', 'Compras'], ['etiquetas', 'Etiquetas']] },
+  { title: 'Mostrador', tabs: [['ventas', 'Ventas'], ['cierre', 'Cierre de caja'], ['telegram', 'Avisos por Telegram'], ['facturas', 'Tickets y facturas'], ['reparaciones', 'Reparaciones'], ['compras', 'Compras'], ['etiquetas', 'Etiquetas']] },
   { title: 'Datos', tabs: [['archivos', 'Archivos'], ['datos', 'Datos y copias']] },
 ];
 const DEFAULT_TAB = 'tienda';
@@ -299,6 +300,7 @@ const CUSTOM_TABS = {
   usuarios: renderUsers,
   datos: renderDataTools,
   etiquetas: renderLabels,
+  telegram: renderTelegram,
 };
 
 // Changing these groups alters the menu or the theme, so the layout is redrawn after saving.

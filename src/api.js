@@ -15,6 +15,7 @@ require('./routes/search');
 require('./routes/warranty');
 require('./routes/stats');
 require('./routes/panel');
+require('./routes/telegram');
 require('./routes/quarter');
 require('./routes/settings');
 require('./routes/users');

@@ -25,6 +25,7 @@ Se instala en un servidor propio (Umbrel, Docker o una Raspberry Pi) y se usa de
 |---|---|
 | **Caja** | Apuntar ventas y gastos del día en segundos. Se escribe el producto, el precio y el coste o el beneficio; el resto se calcula. Al final del día, el cierre de caja compara los billetes que os lleváis con el efectivo apuntado. |
 | **Efectivo guardado** | Lo que se lleva de las cajas cada noche, como el extracto de una cuenta: los cierres suman, los gastos pagados con ese dinero y los ingresos en el banco restan. Cualquiera puede apuntar un gasto pagado con ese dinero; la cuenta solo la ven los administradores. |
+| **Avisos por Telegram** | Al cerrar la caja te llega al móvil un resumen del día: lo que se llevó, ventas en efectivo y con tarjeta, beneficio, gastos y cuánto queda en Efectivo guardado. Si a la hora que elijas nadie ha cerrado, te avisa. |
 | **Tickets y facturas** | Factura simplificada (ticket) y factura completa, cada una con su numeración. Tres diseños a elegir, garantía por tipo de producto, IVA desglosado opcional, conversión de ticket en factura y devoluciones con su documento rectificativo. |
 | **Reparaciones** | De móviles y de portátiles. Resguardo con los datos del equipo, las averías, la fecha prevista, la señal y el coste de la pieza. Seguimiento *en reparación → lista → recogida*, aviso por WhatsApp y cobro en caja al entregar. |
 | **Clientes** | Se guardan solos al hacer una factura o una reparación. Al escribir un nombre o un teléfono se rellenan sus datos, y su ficha reúne todo lo que ha comprado y reparado. |

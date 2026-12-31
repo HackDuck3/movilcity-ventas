@@ -4,6 +4,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
+const http = require('node:http');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -13,6 +14,24 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'movilcity-test-'));
 let server;
 
+// A stand-in for api.telegram.org that records what the app sends.
+const telegramCalls = [];
+const fakeTelegram = http.createServer((req, res) => {
+  let raw = '';
+  req.on('data', (chunk) => { raw += chunk; });
+  req.on('end', () => {
+    const [, token, method] = req.url.match(/^\/bot([^/]+)\/(\w+)$/) || [];
+    telegramCalls.push({ token, method, body: JSON.parse(raw || '{}') });
+    const results = {
+      getMe: { username: 'shop_bot' },
+      getUpdates: [{ message: { chat: { id: 42, type: 'private', first_name: 'Owner' } } }],
+      sendMessage: { message_id: 1 },
+    };
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, result: results[method] }));
+  });
+});
+const sentMessages = () => telegramCalls.filter(call => call.method === 'sendMessage').map(call => call.body.text);
 
 function client() {
   let cookie = '';
@@ -35,9 +54,13 @@ const admin = client();
 const worker = client();
 
 before(async () => {
+  await new Promise(resolve => fakeTelegram.listen(0, '127.0.0.1', resolve));
   server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server.js'], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR: dataDir },
+    env: {
+      ...process.env, PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR: dataDir,
+      TELEGRAM_API_URL: `http://127.0.0.1:${fakeTelegram.address().port}`, TELEGRAM_CHECK_INTERVAL_MS: '100',
+    },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   await new Promise((resolve, reject) => {
@@ -48,6 +71,7 @@ before(async () => {
 
 after(() => {
   server.kill();
+  fakeTelegram.close();
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
@@ -911,4 +935,43 @@ test('closing the till compares the notes taken with the cash of the day', async
   // Only an admin deletes a closing.
   await admin('DELETE', `/api/admin/closing/${after.id}`);
   assert.equal((await admin('GET', `/api/closing?date=${today}`)).data.closing, null);
+});
+
+test('Telegram gets the summary when the till is closed and a reminder when it is not', async () => {
+  const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+  const today = (await admin('GET', '/api/me')).data.today;
+  const sale = (await admin('GET', '/api/categories')).data.find(c => c.kind === 'sale');
+  await admin('POST', '/api/movements', { type: 'sale', category_id: sale.id, amount: 70, profit: 30, payment_method: 'Bizum' });
+
+  assert.equal((await admin('POST', '/api/admin/telegram/token', { token: 'not a token' })).status, 400);
+  const token = '123456789:' + 'A'.repeat(35);
+  const withBot = await admin('POST', '/api/admin/telegram/token', { token });
+  assert.deepEqual([withBot.data.bot_name, withBot.data.connected], ['shop_bot', false]);
+  assert.equal(withBot.data.token, undefined, 'the token is never sent back');
+  assert.ok(!JSON.stringify((await admin('GET', '/api/me')).data.settings).includes(token), 'nor in the settings every user receives');
+  assert.equal((await worker('GET', '/api/admin/telegram')).status, 401);
+
+  const connected = await admin('POST', '/api/admin/telegram/connect');
+  assert.deepEqual([connected.data.connected, connected.data.chat_name], [true, 'Owner']);
+  assert.equal(telegramCalls.at(-1).body.chat_id, 42);
+
+  // Today has sales and no closing: past the reminder time, one reminder, only once.
+  assert.equal((await admin('PUT', '/api/admin/telegram', { reminder_time: '25:00' })).status, 400);
+  await admin('PUT', '/api/admin/telegram', { reminder_time: '00:00' });
+  await wait(400);
+  const reminders = sentMessages().filter(text => text.includes('no está cerrada'));
+  assert.equal(reminders.length, 1, JSON.stringify(sentMessages()));
+
+  const day = (await admin('GET', `/api/closing?date=${today}`)).data;
+  const closed = await admin('POST', '/api/closing', { date: today, closed_by: 'Owner', taken: day.expected });
+  await wait(200);
+  const summary = sentMessages().at(-1);
+  assert.match(summary, /Caja cerrada/);
+  assert.match(summary, /Cerró Owner/);
+  assert.match(summary, /cuadra justo/);
+  assert.match(summary, /Bizum: 70,00\s€/);
+  assert.match(summary, /Efectivo guardado: <b>/);
+
+  await admin('DELETE', `/api/admin/closing/${closed.data.id}`);
+  assert.equal((await admin('DELETE', '/api/admin/telegram')).data.connected, false);
 });
